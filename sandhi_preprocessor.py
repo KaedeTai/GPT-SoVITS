@@ -16,7 +16,7 @@ Top-level entry:
                  t4h_to_t2: bool = True,
                  t4ptk_to_t8: bool = True,
                  t5_to_target: bool = True,
-                 t7_to_t3: bool = True,
+                 t7_to_t3: bool = False,  # see HISTORY NOTE 2 below
                  t8h_to_t3: bool = True,
                  t8ptk_to_t4: bool = True,
                  phrase_boundary: bool = True,
@@ -39,6 +39,15 @@ caller of `apply_sandhi(poj)` (no explicit kwargs) was therefore silently
 running v2-regression mode.  This default has been corrected to False;
 callers that explicitly want the calibration remap must pass
 `citation_t3_remap=True`.
+
+HISTORY NOTE 2: 2026-05-23, t7_to_t3 default flipped from True to False.
+The long-sentence ablation in ~/tts/_long_sandhi_ablation/REPORT.md showed
+that T7->T3 sandhi on non-final T7 syllables hurt r4 e15 quality on long
+content (POJ-CER 19.48% -> 15.43% on the 13-sentence audio-pass overlap;
+two previously collapsed sentences become real speech).  The canonical
+5-sentence test set is byte-identical before/after the flip because no
+non-final T7 appears.  Callers wanting the (worse) old behavior must pass
+`t7_to_t3=True` explicitly.
 
 Tone cycle (Taiwanese standard, with model-aware overrides):
     T1 -> T7
@@ -115,7 +124,10 @@ class SandhiFlags:
     t4h_to_t2: bool = True
     t4ptk_to_t8: bool = True
     t5_to_target: bool = True
-    t7_to_t3: bool = True
+    # t7_to_t3 default False — empirically degrades long-sentence quality
+    # per ~/tts/_long_sandhi_ablation/REPORT.md (POJ-CER 19.48% -> 15.43%
+    # on 15 long TW sentences with no regression on canonical 5).
+    t7_to_t3: bool = False
     t8h_to_t3: bool = True
     t8ptk_to_t4: bool = True
     # Phrase / boundary handling
@@ -360,7 +372,11 @@ def apply_sandhi(poj_text: str, *,
                  t4h_to_t2: bool = True,
                  t4ptk_to_t8: bool = True,
                  t5_to_target: bool = True,
-                 t7_to_t3: bool = True,
+                 # t7_to_t3 default False — empirically degrades long-sentence
+                 # quality per ~/tts/_long_sandhi_ablation/REPORT.md (POJ-CER
+                 # 19.48% -> 15.43% on 15 long TW sentences with no regression
+                 # on canonical 5).
+                 t7_to_t3: bool = False,
                  t8h_to_t3: bool = True,
                  t8ptk_to_t4: bool = True,
                  phrase_boundary: bool = True,
