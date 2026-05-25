@@ -105,6 +105,25 @@ MARK_TONE = {m: t for t, m in TONE_MARK.items() if m}
 STOP_CODAS = ('p', 't', 'k', 'h')
 VOWELS = set('aeiou')
 
+
+def _has_han_char(token: str) -> bool:
+    """True if `token` contains any character in the CJK Unified Ideographs
+    blocks (BMP + Ext A + Ext B + Ext C).  Used to skip sandhi on tokens
+    that mix POJ Latin with Han characters — without this guard, the
+    tone-mark placement logic falls through to index 0 on Han syllables
+    and produces corrupt output like `設` -> `設̄`."""
+    for c in token:
+        cp = ord(c)
+        if 0x4E00 <= cp <= 0x9FFF:
+            return True
+        if 0x3400 <= cp <= 0x4DBF:
+            return True
+        if 0x20000 <= cp <= 0x2A6DF:
+            return True
+        if 0x2A700 <= cp <= 0x2B73F:
+            return True
+    return False
+
 # Splits text into phrases at these punctuation marks. Each phrase is
 # processed independently (last syllable of a phrase keeps citation).
 PHRASE_PUNCT = '.,?!;:。，？！；：'
@@ -332,6 +351,12 @@ def _sandhi_segment(segment: str, flags: SandhiFlags,
 
 def _process_word(word: str, flags: SandhiFlags) -> str:
     """Sandhi one whitespace-delimited token (possibly containing -- and -)."""
+    # Han-char guard: if a token contains any CJK Unified Ideograph, skip
+    # sandhi entirely and pass the token through unchanged.  Without this,
+    # tone-mark placement on Han characters (e.g. `設`) produces corrupt
+    # output like `設̄` because _vowel_index_in_nfd falls through to 0.
+    if _has_han_char(word):
+        return word
     if flags.enclitic_handling and _DOUBLE_DASH in word:
         head, *tails = word.split(_DOUBLE_DASH)
         head_sandhi = _sandhi_segment(head, flags, last_keeps_citation=True)
