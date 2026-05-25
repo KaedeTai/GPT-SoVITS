@@ -624,12 +624,12 @@ class MultiHeadAttention(nn.Module):
 
         residual = x
 
-        q = self.w_qs(x).view(sz_b, len_x, n_head, d_k)
-        k = self.w_ks(x).view(sz_b, len_x, n_head, d_k)
-        v = self.w_vs(x).view(sz_b, len_x, n_head, d_v)
-        q = q.permute(2, 0, 1, 3).contiguous().view(-1, len_x, d_k)  # (n*b) x lq x dk
-        k = k.permute(2, 0, 1, 3).contiguous().view(-1, len_x, d_k)  # (n*b) x lk x dk
-        v = v.permute(2, 0, 1, 3).contiguous().view(-1, len_x, d_v)  # (n*b) x lv x dv
+        q = self.w_qs(x).reshape(sz_b, len_x, n_head, d_k)
+        k = self.w_ks(x).reshape(sz_b, len_x, n_head, d_k)
+        v = self.w_vs(x).reshape(sz_b, len_x, n_head, d_v)
+        q = q.permute(2, 0, 1, 3).contiguous().reshape(-1, len_x, d_k)  # (n*b) x lq x dk
+        k = k.permute(2, 0, 1, 3).contiguous().reshape(-1, len_x, d_k)  # (n*b) x lk x dk
+        v = v.permute(2, 0, 1, 3).contiguous().reshape(-1, len_x, d_v)  # (n*b) x lv x dv
 
         if mask is not None:
             slf_mask = mask.repeat(n_head, 1, 1)  # (n*b) x .. x ..
@@ -637,8 +637,8 @@ class MultiHeadAttention(nn.Module):
             slf_mask = None
         output, attn = self.attention(q, k, v, mask=slf_mask)
 
-        output = output.view(n_head, sz_b, len_x, d_v)
-        output = output.permute(1, 2, 0, 3).contiguous().view(sz_b, len_x, -1)  # b x lq x (n*dv)
+        output = output.reshape(n_head, sz_b, len_x, d_v)
+        output = output.permute(1, 2, 0, 3).contiguous().reshape(sz_b, len_x, -1)  # b x lq x (n*dv)
 
         output = self.fc(output)
 
@@ -838,8 +838,8 @@ class ActNorm(nn.Module):
             v = m_sq - (m**2)
             logs = 0.5 * torch.log(torch.clamp_min(v, 1e-6))
 
-            bias_init = (-m * torch.exp(-logs)).view(*self.bias.shape).to(dtype=self.bias.dtype)
-            logs_init = (-logs).view(*self.logs.shape).to(dtype=self.logs.dtype)
+            bias_init = (-m * torch.exp(-logs)).reshape(*self.bias.shape).to(dtype=self.bias.dtype)
+            logs_init = (-logs).reshape(*self.logs.shape).to(dtype=self.logs.dtype)
 
             self.bias.data.copy_(bias_init)
             self.logs.data.copy_(logs_init)
@@ -867,8 +867,8 @@ class InvConvNear(nn.Module):
         else:
             x_len = torch.sum(x_mask, [1, 2])
 
-        x = x.view(b, 2, c // self.n_split, self.n_split // 2, t)
-        x = x.permute(0, 1, 3, 2, 4).contiguous().view(b, self.n_split, c // self.n_split, t)
+        x = x.reshape(b, 2, c // self.n_split, self.n_split // 2, t)
+        x = x.permute(0, 1, 3, 2, 4).contiguous().reshape(b, self.n_split, c // self.n_split, t)
 
         if reverse:
             if hasattr(self, "weight_inv"):
@@ -883,11 +883,11 @@ class InvConvNear(nn.Module):
             else:
                 logdet = torch.logdet(self.weight) * (c / self.n_split) * x_len  # [b]
 
-        weight = weight.view(self.n_split, self.n_split, 1, 1)
+        weight = weight.reshape(self.n_split, self.n_split, 1, 1)
         z = F.conv2d(x, weight)
 
-        z = z.view(b, 2, self.n_split // 2, c // self.n_split, t)
-        z = z.permute(0, 1, 3, 2, 4).contiguous().view(b, c, t) * x_mask
+        z = z.reshape(b, 2, self.n_split // 2, c // self.n_split, t)
+        z = z.permute(0, 1, 3, 2, 4).contiguous().reshape(b, c, t) * x_mask
         if reverse:
             return z
         else:

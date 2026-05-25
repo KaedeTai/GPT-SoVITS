@@ -251,8 +251,8 @@ class TextEncoder(nn.Module):
 
             window = window.to(y.device)
             y[:,:,:overlap_len] = (
-                window[:overlap_len].view(1, 1, -1) * y[:,:,:overlap_len]
-                + window[overlap_len:].view(1, 1, -1) * overlap_frames
+                window[:overlap_len].reshape(1, 1, -1) * y[:,:,:overlap_len]
+                + window[overlap_len:].reshape(1, 1, -1) * overlap_frames
             )
             
         y_ = y
@@ -581,7 +581,7 @@ class DiscriminatorP(torch.nn.Module):
             n_pad = self.period - (t % self.period)
             x = F.pad(x, (0, n_pad), "reflect")
             t = t + n_pad
-        x = x.view(b, c, t // self.period, self.period)
+        x = x.reshape(b, c, t // self.period, self.period)
 
         for l in self.convs:
             x = l(x)
@@ -692,7 +692,7 @@ class ReferenceEncoder(nn.Module):
 
     def forward(self, inputs):
         N = inputs.size(0)
-        out = inputs.view(N, 1, -1, self.spec_channels)  # [N, 1, Ty, n_freqs]
+        out = inputs.reshape(N, 1, -1, self.spec_channels)  # [N, 1, Ty, n_freqs]
         for conv in self.convs:
             out = conv(out)
             # out = wn(out)
@@ -701,7 +701,7 @@ class ReferenceEncoder(nn.Module):
         out = out.transpose(1, 2)  # [N, Ty//2^K, 128, n_mels//2^K]
         T = out.size(1)
         N = out.size(0)
-        out = out.contiguous().view(N, T, -1)  # [N, Ty//2^K, 128*n_mels//2^K]
+        out = out.contiguous().reshape(N, T, -1)  # [N, Ty//2^K, 128*n_mels//2^K]
 
         self.gru.flatten_parameters()
         memory, out = self.gru(out)  # out --- [1, N, 128]

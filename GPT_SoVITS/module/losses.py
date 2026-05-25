@@ -47,11 +47,14 @@ def kl_loss(z_p, logs_q, m_p, logs_p, z_mask):
     z_p, logs_q: [b, h, t_t]
     m_p, logs_p: [b, h, t_t]
     """
-    z_p = z_p.float()
-    logs_q = logs_q.float()
-    m_p = m_p.float()
-    logs_p = logs_p.float()
-    z_mask = z_mask.float()
+    # r5 patch: torch.split() and other ops upstream can produce non-contiguous
+    # tensors. MPS backward then fails with "view size is not compatible" inside
+    # an internal op. .contiguous() at the input level eliminates the issue.
+    z_p = z_p.contiguous().float()
+    logs_q = logs_q.contiguous().float()
+    m_p = m_p.contiguous().float()
+    logs_p = logs_p.contiguous().float()
+    z_mask = z_mask.contiguous().float()
 
     kl = logs_p - logs_q - 0.5
     kl += 0.5 * ((z_p - m_p) ** 2) * torch.exp(-2.0 * logs_p)

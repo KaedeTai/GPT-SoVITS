@@ -201,7 +201,7 @@ class EuclideanCodebook(nn.Module):
         return embed_ind
 
     def postprocess_emb(self, embed_ind, shape):
-        return embed_ind.view(*shape[:-1])
+        return embed_ind.reshape(*shape[:-1])
 
     def dequantize(self, embed_ind):
         quantize = F.embedding(embed_ind, self.embed)

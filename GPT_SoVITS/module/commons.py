@@ -72,7 +72,7 @@ def get_timing_signal_1d(length, channels, min_timescale=1.0, max_timescale=1.0e
     scaled_time = position.unsqueeze(0) * inv_timescales.unsqueeze(1)
     signal = torch.cat([torch.sin(scaled_time), torch.cos(scaled_time)], 0)
     signal = F.pad(signal, [0, 0, 0, channels % 2])
-    signal = signal.view(1, channels, length)
+    signal = signal.reshape(1, channels, length)
     return signal
 
 
@@ -131,9 +131,9 @@ def generate_path(duration, mask):
     b, _, t_y, t_x = mask.shape
     cum_duration = torch.cumsum(duration, -1)
 
-    cum_duration_flat = cum_duration.view(b * t_x)
+    cum_duration_flat = cum_duration.reshape(b * t_x)
     path = sequence_mask(cum_duration_flat, t_y).to(mask.dtype)
-    path = path.view(b, t_x, t_y)
+    path = path.reshape(b, t_x, t_y)
     path = path - F.pad(path, convert_pad_shape([[0, 0], [1, 0], [0, 0]]))[:, :-1]
     path = path.unsqueeze(1).transpose(2, 3) * mask
     return path
@@ -162,8 +162,8 @@ def squeeze(x, x_mask=None, n_sqz=2):
 
     t = (t // n_sqz) * n_sqz
     x = x[:, :, :t]
-    x_sqz = x.view(b, c, t // n_sqz, n_sqz)
-    x_sqz = x_sqz.permute(0, 3, 1, 2).contiguous().view(b, c * n_sqz, t // n_sqz)
+    x_sqz = x.reshape(b, c, t // n_sqz, n_sqz)
+    x_sqz = x_sqz.permute(0, 3, 1, 2).contiguous().reshape(b, c * n_sqz, t // n_sqz)
 
     if x_mask is not None:
         x_mask = x_mask[:, :, n_sqz - 1 :: n_sqz]
@@ -175,11 +175,11 @@ def squeeze(x, x_mask=None, n_sqz=2):
 def unsqueeze(x, x_mask=None, n_sqz=2):
     b, c, t = x.size()
 
-    x_unsqz = x.view(b, n_sqz, c // n_sqz, t)
-    x_unsqz = x_unsqz.permute(0, 2, 3, 1).contiguous().view(b, c // n_sqz, t * n_sqz)
+    x_unsqz = x.reshape(b, n_sqz, c // n_sqz, t)
+    x_unsqz = x_unsqz.permute(0, 2, 3, 1).contiguous().reshape(b, c // n_sqz, t * n_sqz)
 
     if x_mask is not None:
-        x_mask = x_mask.unsqueeze(-1).repeat(1, 1, 1, n_sqz).view(b, 1, t * n_sqz)
+        x_mask = x_mask.unsqueeze(-1).repeat(1, 1, 1, n_sqz).reshape(b, 1, t * n_sqz)
     else:
         x_mask = torch.ones(b, 1, t * n_sqz).to(device=x.device, dtype=x.dtype)
     return x_unsqz * x_mask, x_mask
