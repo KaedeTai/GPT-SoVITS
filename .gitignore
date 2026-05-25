@@ -237,3 +237,13 @@ ref_*.wav
 
 # === scratch local-only training originals ===
 s2_train_mps_original.py
+
+# Multi-suffix backups (e.g. *.bak.sandhi, *.bak.before-sched-fix)
+*.bak.*
+
+# Mecab-generated user dict (only the source CSV is checked in)
+GPT_SoVITS/text/ja_userdic/user.dict
+GPT_SoVITS/text/ja_userdic/userdict.md5
+
+# Personal tw_synth/webui cache
+out/
