@@ -226,7 +226,10 @@ class Text2SemanticLightningModuleArpaFreeze(Text2SemanticLightningModule):
 
     def configure_optimizers(self):
         from AR.modules.optim import ScaledAdam
-        from AR.modules.lr_schedulers import WarmupCosineLRSchedule
+        from AR.modules.lr_schedulers import (
+            WarmupCosineLRSchedule,
+            WarmupConstThenLinearLRSchedule,
+        )
 
         model_parameters = list(self.model.parameters())
         parameters_names = [
@@ -245,18 +248,54 @@ class Text2SemanticLightningModuleArpaFreeze(Text2SemanticLightningModule):
         )
         print("[ArpaFreeze] optimizer = ScaledAdam (weight_decay=0 implicit)",
               flush=True)
+
+        # Pick scheduler. Default "cosine" preserves prior behaviour.
+        # "warmup_const_linear" added 2026-05-24 for s1_sandhi_v2 Arm B.
+        sched_name = self.config["optimizer"].get("schedule", "cosine")
+        if sched_name == "cosine":
+            scheduler = WarmupCosineLRSchedule(
+                lm_opt,
+                init_lr=self.config["optimizer"]["lr_init"],
+                peak_lr=self.config["optimizer"]["lr"],
+                end_lr=self.config["optimizer"]["lr_end"],
+                warmup_steps=self.config["optimizer"]["warmup_steps"],
+                total_steps=self.config["optimizer"]["decay_steps"],
+            )
+            print(
+                f"[ArpaFreeze] scheduler = WarmupCosine "
+                f"(init={self.config['optimizer']['lr_init']:.2e} "
+                f"peak={self.config['optimizer']['lr']:.2e} "
+                f"end={self.config['optimizer']['lr_end']:.2e} "
+                f"warmup={self.config['optimizer']['warmup_steps']} "
+                f"total={self.config['optimizer']['decay_steps']})",
+                flush=True,
+            )
+        elif sched_name == "warmup_const_linear":
+            scheduler = WarmupConstThenLinearLRSchedule(
+                lm_opt,
+                init_lr=self.config["optimizer"]["lr_init"],
+                peak_lr=self.config["optimizer"]["lr"],
+                end_lr=self.config["optimizer"]["lr_end"],
+                warmup_steps=self.config["optimizer"]["warmup_steps"],
+                const_until_step=self.config["optimizer"]["const_until_step"],
+                total_steps=self.config["optimizer"]["decay_steps"],
+            )
+            print(
+                f"[ArpaFreeze] scheduler = WarmupConstThenLinear "
+                f"(init={self.config['optimizer']['lr_init']:.2e} "
+                f"peak={self.config['optimizer']['lr']:.2e} "
+                f"end={self.config['optimizer']['lr_end']:.2e} "
+                f"warmup={self.config['optimizer']['warmup_steps']} "
+                f"const_until={self.config['optimizer']['const_until_step']} "
+                f"total={self.config['optimizer']['decay_steps']})",
+                flush=True,
+            )
+        else:
+            raise ValueError(f"Unknown optimizer.schedule={sched_name!r}")
+
         return {
             "optimizer": lm_opt,
-            "lr_scheduler": {
-                "scheduler": WarmupCosineLRSchedule(
-                    lm_opt,
-                    init_lr=self.config["optimizer"]["lr_init"],
-                    peak_lr=self.config["optimizer"]["lr"],
-                    end_lr=self.config["optimizer"]["lr_end"],
-                    warmup_steps=self.config["optimizer"]["warmup_steps"],
-                    total_steps=self.config["optimizer"]["decay_steps"],
-                )
-            },
+            "lr_scheduler": {"scheduler": scheduler},
         }
 
 
