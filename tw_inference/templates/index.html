@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TW TTS</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+         margin: 0; background: #f5f5f7; color: #222; }
+  .layout { display: grid; grid-template-columns: 1fr 320px;
+            gap: 24px; padding: 24px; max-width: 1200px; margin: 0 auto; }
+  .main { background: white; padding: 24px; border-radius: 12px;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .side { background: white; padding: 16px; border-radius: 12px;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  h1 { margin: 0 0 16px; font-size: 22px; }
+  textarea { width: 100%; min-height: 140px; font-size: 18px;
+             padding: 12px; border: 1px solid #ddd; border-radius: 8px;
+             font-family: inherit; resize: vertical; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+  button { padding: 10px 20px; font-size: 16px; border: 0;
+           background: #0a84ff; color: white; border-radius: 8px;
+           cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary { background: #e5e5ea; color: #222; }
+  .status { color: #888; font-size: 14px; }
+  audio { width: 100%; margin-top: 16px; }
+  details { margin-top: 16px; background: #fafafa; padding: 8px 12px;
+            border-radius: 8px; }
+  details summary { cursor: pointer; font-weight: 500; }
+  details .body { margin-top: 12px; display: grid; gap: 10px; }
+  label { font-size: 13px; color: #555; display: block; }
+  input[type=number], select { padding: 6px 8px; font-size: 14px;
+         border: 1px solid #ddd; border-radius: 6px; width: 100%; }
+  .history { display: flex; flex-direction: column; gap: 8px;
+             max-height: 70vh; overflow: auto; }
+  .h-item { padding: 8px 10px; border-radius: 6px; cursor: pointer;
+            border: 1px solid #eee; font-size: 13px; }
+  .h-item:hover { background: #f0f0f0; }
+  .h-text { font-weight: 500; color: #222; word-break: break-word; }
+  .h-meta { color: #888; font-size: 11px; margin-top: 2px; }
+  .download { font-size: 13px; color: #0a84ff; text-decoration: none; }
+  .download:hover { text-decoration: underline; }
+  .err { color: #d70015; margin-top: 8px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="main">
+    <h1>TW TTS</h1>
+    <textarea id="text" placeholder="Type POJ-with-diacritics, e.g.&#10;Lí hó, sè-kài."></textarea>
+    <div class="row">
+      <button id="synth">Synthesize</button>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="err" id="err"></div>
+    <audio id="player" controls></audio>
+    <div class="row" id="dlrow" style="display:none;">
+      <a id="dl" class="download" download>Download mp3</a>
+    </div>
+
+    <details>
+      <summary>Settings</summary>
+      <div class="body">
+        <div>
+          <label for="seed">Seed</label>
+          <input type="number" id="seed" value="42" min="0">
+        </div>
+        <div>
+          <label for="ref">Reference audio</label>
+          <select id="ref"></select>
+        </div>
+        <div>
+          <label><input type="checkbox" id="sandhi" checked> Apply sandhi v1</label>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="side">
+    <h1 style="font-size:16px;">Recent</h1>
+    <div class="history" id="history"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function refreshHistory() {
+  const r = await fetch("/api/history?n=20").then(r => r.json());
+  const wrap = $("history");
+  wrap.innerHTML = "";
+  if (!r.items || !r.items.length) {
+    wrap.innerHTML = "<div class='h-meta'>No generations yet.</div>";
+    return;
+  }
+  for (const it of r.items) {
+    const el = document.createElement("div");
+    el.className = "h-item";
+    const key = it.key || "";
+    const txt = (it.text || "").slice(0, 80);
+    const sandhi = it.apply_sandhi ? "sandhi" : "no-sandhi";
+    el.innerHTML = `
+      <div class="h-text">${escapeHtml(txt)}</div>
+      <div class="h-meta">${escapeHtml(it.ts || "")} · seed ${it.seed} · ${sandhi}</div>
+    `;
+    el.addEventListener("click", () => {
+      $("text").value = it.text || "";
+      $("seed").value = it.seed || 42;
+      $("sandhi").checked = !!it.apply_sandhi;
+      const url = "/audio/" + key + ".mp3";
+      const p = $("player");
+      p.src = url;
+      p.play().catch(()=>{});
+      $("dl").href = url;
+      $("dlrow").style.display = "";
+    });
+    wrap.appendChild(el);
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function loadRefs() {
+  const r = await fetch("/api/refs").then(r => r.json());
+  const sel = $("ref");
+  sel.innerHTML = "";
+  // default option (uses module default)
+  const def = document.createElement("option");
+  def.value = "";
+  def.textContent = "default (001.wav)";
+  sel.appendChild(def);
+  for (const item of (r.refs || [])) {
+    const o = document.createElement("option");
+    o.value = item.path;
+    o.textContent = item.name;
+    sel.appendChild(o);
+  }
+}
+
+async function synthesize() {
+  const text = $("text").value.trim();
+  if (!text) { $("err").textContent = "type something first."; return; }
+  $("err").textContent = "";
+  $("synth").disabled = true;
+  $("status").textContent = "synthesizing…";
+  const body = {
+    text,
+    seed: parseInt($("seed").value, 10) || 42,
+    apply_sandhi: $("sandhi").checked,
+    ref: $("ref").value || null,
+  };
+  let r;
+  try {
+    r = await fetch("/api/synthesize", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    }).then(r => r.json());
+  } catch (e) {
+    $("err").textContent = String(e);
+    $("synth").disabled = false;
+    $("status").textContent = "";
+    return;
+  }
+  $("synth").disabled = false;
+  $("status").textContent = "";
+  if (r.error) { $("err").textContent = r.error; return; }
+  const p = $("player");
+  p.src = r.url;
+  p.play().catch(()=>{});
+  $("dl").href = r.url;
+  $("dlrow").style.display = "";
+  refreshHistory();
+}
+
+$("synth").addEventListener("click", synthesize);
+$("text").addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") synthesize();
+});
+
+loadRefs();
+refreshHistory();
+</script>
+</body>
+</html>

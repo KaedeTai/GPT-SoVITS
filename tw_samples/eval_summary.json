@@ -1,0 +1,76 @@
+{
+  "ckpt": "/Users/kaede/tts/tw_finetune_synthetic/s2_logs_r4/s2_full_15.pth",
+  "sandhi_params": {
+    "t2_target": 3,
+    "t5_target": 7,
+    "sandhi_after_double_dash": false
+  },
+  "mean_cer": 0.04444444444444444,
+  "rows": [
+    {
+      "tag": "01_li_tsiah_pa_be",
+      "poj_citation": "Lí tsia̍h-pá--bē?",
+      "poj_sandhi": "Lí tsià-pá--bē?",
+      "poj_input": "{tw:Lí tsià-pá--bē?}",
+      "zh_ref": "你吃飽了沒",
+      "ok": false,
+      "wav": null,
+      "mp3": "/Users/kaede/tts/_eval_r4_e15_sandhi/01_li_tsiah_pa_be.mp3",
+      "elapsed_s": 5.2,
+      "breeze_zh": "你吃飽了嗎",
+      "cer": 0.1111111111111111
+    },
+    {
+      "tag": "02_kin_a_jit_thinn_khi",
+      "poj_citation": "Kin-á-ji̍t thinn-khì tsiok hó.",
+      "poj_sandhi": "Kīn-à-ji̍t thīnn-khì tsiok hó.",
+      "poj_input": "{tw:Kīn-à-ji̍t thīnn-khì tsiok hó.}",
+      "zh_ref": "今天天氣很好",
+      "ok": false,
+      "wav": null,
+      "mp3": "/Users/kaede/tts/_eval_r4_e15_sandhi/02_kin_a_jit_thinn_khi.mp3",
+      "elapsed_s": 1.0,
+      "breeze_zh": "今天天氣很好",
+      "cer": 0.0
+    },
+    {
+      "tag": "03_gua_beh_tng_khi_ah",
+      "poj_citation": "Guá beh tńg-khì--ah.",
+      "poj_sandhi": "Guá beh tǹg-khì--ah.",
+      "poj_input": "{tw:Guá beh tǹg-khì--ah.}",
+      "zh_ref": "我要回家了",
+      "ok": false,
+      "wav": null,
+      "mp3": "/Users/kaede/tts/_eval_r4_e15_sandhi/03_gua_beh_tng_khi_ah.mp3",
+      "elapsed_s": 0.9,
+      "breeze_zh": "我要回去了",
+      "cer": 0.1111111111111111
+    },
+    {
+      "tag": "04_li_khi_to_ui",
+      "poj_citation": "Lí khì tó-uī?",
+      "poj_sandhi": "Lí khì tò-uī?",
+      "poj_input": "{tw:Lí khì tò-uī?}",
+      "zh_ref": "你去哪裡",
+      "ok": false,
+      "wav": null,
+      "mp3": "/Users/kaede/tts/_eval_r4_e15_sandhi/04_li_khi_to_ui.mp3",
+      "elapsed_s": 0.8,
+      "breeze_zh": "你去哪裡",
+      "cer": 0.0
+    },
+    {
+      "tag": "05_toh_sia_li",
+      "poj_citation": "To̍h-siā lí.",
+      "poj_sandhi": "Tò-siā lí.",
+      "poj_input": "{tw:Tò-siā lí.}",
+      "zh_ref": "謝謝你",
+      "ok": false,
+      "wav": null,
+      "mp3": "/Users/kaede/tts/_eval_r4_e15_sandhi/05_toh_sia_li.mp3",
+      "elapsed_s": 0.8,
+      "breeze_zh": "謝謝你",
+      "cer": 0.0
+    }
+  ]
+}
