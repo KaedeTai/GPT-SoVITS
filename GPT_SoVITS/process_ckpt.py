@@ -24,6 +24,7 @@ model_version2byte = {
     "v4": b"04",
     "v2Pro": b"05",
     "v2ProPlus": b"06",
+    "v2ProTw": b"05",  # alias for v2Pro (same architecture)
 }
 
 

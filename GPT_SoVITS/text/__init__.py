@@ -25,7 +25,7 @@ def cleaned_text_to_sequence(cleaned_text, version=None):
         version = os.environ.get("version", "v2")
     if version == "v1":
         phones = [_symbol_to_id_v1[symbol] for symbol in cleaned_text]
-    elif version == "v2tw":
+    elif version in ("v2tw", "v2ProTw", "v2ProPlusTw"):
         phones = [_symbol_to_id_v2_tw[symbol] for symbol in cleaned_text]
     else:
         phones = [_symbol_to_id_v2[symbol] for symbol in cleaned_text]

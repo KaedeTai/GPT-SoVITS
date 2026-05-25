@@ -50,15 +50,17 @@ class Text2SemanticDataModule(LightningDataModule):
         )
         batch_size = max(min(batch_size, len(self._train_dataset) // 4), 1)  # 防止不保存
         sampler = DistributedBucketSampler(self._train_dataset, batch_size=batch_size)
-        return DataLoader(
-            self._train_dataset,
+        kw = dict(
+            dataset=self._train_dataset,
             batch_size=batch_size,
             sampler=sampler,
             collate_fn=self._train_dataset.collate,
             num_workers=self.num_workers,
-            persistent_workers=True,
-            prefetch_factor=16,
         )
+        if self.num_workers and self.num_workers > 0:
+            kw["persistent_workers"] = True
+            kw["prefetch_factor"] = 16
+        return DataLoader(**kw)
 
     def val_dataloader(self):
         return DataLoader(

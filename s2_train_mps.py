@@ -143,6 +143,9 @@ def main():
             if f.startswith('s2_G_') and f.endswith('.pth'):
                 epoch_num = int(f.replace('s2_G_', '').replace('.pth', ''))
                 existing_ckpts.append(epoch_num)
+            elif f.startswith('s2_full_') and f.endswith('.pth'):
+                epoch_num = int(f.replace('s2_full_', '').replace('.pth', ''))
+                existing_ckpts.append(epoch_num)
     
     if existing_ckpts:
         resume_epoch = max(existing_ckpts)
@@ -245,7 +248,7 @@ def main():
         
         for batch_idx, data in enumerate(train_loader):
             print(f'Batch {batch_idx}: got data', flush=True)
-            if hps.version in {"v2Pro", "v2ProPlus"}:
+            if hps.version in {"v2Pro", "v2ProPlus", "v2ProTw", "v2ProPlusTw"}:
                 ssl, ssl_lengths, spec, spec_lengths, y, y_lengths, text, text_lengths, sv_emb = data
             else:
                 ssl, ssl_lengths, spec, spec_lengths, y, y_lengths, text, text_lengths = data
@@ -257,11 +260,11 @@ def main():
             ssl = ssl.to(device)
             ssl.requires_grad = False
             text, text_lengths = text.to(device), text_lengths.to(device)
-            if hps.version in {"v2Pro", "v2ProPlus"}:
+            if hps.version in {"v2Pro", "v2ProPlus", "v2ProTw", "v2ProPlusTw"}:
                 sv_emb = sv_emb.to(device)
             
             # Forward pass - Generator
-            if hps.version in {"v2Pro", "v2ProPlus"}:
+            if hps.version in {"v2Pro", "v2ProPlus", "v2ProTw", "v2ProPlusTw"}:
                 (y_hat, kl_ssl, ids_slice, x_mask, z_mask, 
                  (z, z_p, m_p, logs_p, m_q, logs_q), stats_ssl) = net_g(
                     ssl, spec, spec_lengths, text, text_lengths, sv_emb
@@ -307,7 +310,14 @@ def main():
             # Generator update
             y_d_hat_r, y_d_hat_g, fmap_r, fmap_g = net_d(y, y_hat)
             loss_mel = F.l1_loss(y_mel, y_hat_mel) * hps.train.c_mel
-            loss_kl = kl_loss(z_p, logs_q, m_p, logs_p, z_mask) * hps.train.c_kl
+            # r5 patch: skip kl_loss when c_kl==0 to avoid MPS backward bug.
+            # kl_loss's backward graph fails on certain phoneme inputs on MPS
+            # (works fine on CPU — confirmed via bisect). r5 disables KL because
+            # the model is already KL-regularized through r4 e15.
+            if hps.train.c_kl > 0:
+                loss_kl = kl_loss(z_p, logs_q, m_p, logs_p, z_mask) * hps.train.c_kl
+            else:
+                loss_kl = torch.tensor(0.0, device=z_p.device)
             loss_fm = feature_loss(fmap_r, fmap_g)
             loss_gen, losses_gen = generator_loss(y_d_hat_g)
             loss_gen_all = loss_gen + loss_fm + loss_mel + kl_ssl * 1 + loss_kl

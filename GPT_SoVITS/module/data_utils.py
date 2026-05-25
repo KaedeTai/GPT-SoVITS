@@ -29,7 +29,7 @@ class TextAudioSpeakerLoader(torch.utils.data.Dataset):
         assert os.path.exists(self.path2)
         assert os.path.exists(self.path4)
         assert os.path.exists(self.path5)
-        self.is_v2Pro = version in {"v2Pro", "v2ProPlus"}
+        self.is_v2Pro = version in {"v2Pro", "v2ProPlus", "v2ProTw", "v2ProPlusTw"}
         if self.is_v2Pro:
             self.path7 = "%s/7-sv_cn" % exp_dir
             assert os.path.exists(self.path7)
@@ -202,7 +202,7 @@ class TextAudioSpeakerCollate:
 
     def __init__(self, return_ids=False, version=None):
         self.return_ids = return_ids
-        self.is_v2Pro = version in {"v2Pro", "v2ProPlus"}
+        self.is_v2Pro = version in {"v2Pro", "v2ProPlus", "v2ProTw", "v2ProPlusTw"}
 
     def __call__(self, batch):
         """Collate's training batch from normalized text, audio and speaker identities
