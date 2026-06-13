@@ -684,10 +684,15 @@ def _join_phrase_iter(phrase: str) -> str:
                 _tail_segment_lower(chain) in NEGATION_HEADS
                 and '-' not in chain.rstrip('.,?!;:。，？！；：)}]"\'')
             )
+            evidential_root = (
+                _tail_segment_lower(chain) in EVIDENTIAL_HEADS
+                and '-' not in chain.rstrip('.,?!;:。，？！；：)}]"\'')
+            )
             break_before_particle = (
                 next_is_standalone_particle
                 and not pronoun_rooted
                 and not negation_root
+                and not evidential_root
             )
         else:
             break_before_particle = True  # forced via the cannot_join_next / head_ok gates
@@ -711,6 +716,20 @@ def _join_phrase_iter(phrase: str) -> str:
         out_chunks.append(chain)
 
     return ''.join(out_chunks)
+
+
+# v8.11 (2026-06-14): evidential verbs that act like NEGATION_HEADS for
+# single-step chain bypass.  Canonical case is `Thiaⁿ kóng` 聽說 (idiomatic
+# evidential "it's said that..."): the bare verb Thiaⁿ wants to chain
+# forward into the following break-particle kóng, then because the chain
+# now contains a hyphen the negation-style rule stops firing, but the
+# following hyphenated compound (e.g. `chin-cheng-chhái`) doesn't trip
+# the standalone-particle check, so the full 5-syllable chain emerges
+# (`Thiann-kong-tsīn-tsīng-tshái`).
+EVIDENTIAL_HEADS = frozenset({
+    'thiaⁿ',  # POJ — hear / "(it's) said that"
+    'thiann', # Tâi-lô — hear
+})
 
 
 # Proper nouns (placenames + countries + commonly-encountered ones)
