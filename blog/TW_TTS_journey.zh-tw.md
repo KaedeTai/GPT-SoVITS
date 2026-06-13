@@ -6,6 +6,11 @@
 - 權重 + Demo：<https://huggingface.co/KaedeTai/gpt-sovits-tw>
 - 完整文件：[`TAIWANESE.zh-tw.md`](https://github.com/KaedeTai/GPT-SoVITS/blob/main/TAIWANESE.zh-tw.md)
 
+> **架構深入指南。** 這篇是經驗敘事。
+> 想看 S1、S2、RVQ 碼本、台語詞彙擴充實際運作的第一原理深入解析（附 `path:line`
+> 程式碼引用），請看 [`docs/architecture/index.zh-tw.html`](../docs/architecture/index.zh-tw.html)
+> ([English](../docs/architecture/index.html))。
+
 ---
 
 ## 為什麼做這件事

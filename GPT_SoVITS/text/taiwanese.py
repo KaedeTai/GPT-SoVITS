@@ -22,7 +22,28 @@ backward-compatible (their existing embedding rows keep the same IDs).
 
 import os
 import re
+import sys
 import unicodedata
+
+# POJ→Tâi-lô orthography normalizer.  Wired into both ``g2p`` and
+# ``text_normalize`` so EVERY caller (cleaner.clean_text for inference,
+# build_r13.py / fix_c41_c45_phoneme.py / prep_corpus_r11.py for
+# training-data prep, ad-hoc users importing this module directly) sees
+# Tâi-lô-only orthography internally.  The normalizer is idempotent —
+# Tâi-lô input passes through byte-for-byte — so this is safe to apply
+# unconditionally.  See /Users/kaede/tts/GPT-SoVITS/poj_to_tailo.py for
+# the mapping table.
+try:
+    from poj_to_tailo import normalize as _poj_to_tailo
+except ImportError:
+    # taiwanese.py is imported as text.taiwanese from inside GPT_SoVITS,
+    # so the GPT-SoVITS/ root containing poj_to_tailo.py may not be on
+    # sys.path yet.  Add it and retry.
+    _here = os.path.dirname(os.path.abspath(__file__))
+    _gpt_sovits_root = os.path.abspath(os.path.join(_here, '..', '..'))
+    if _gpt_sovits_root not in sys.path:
+        sys.path.insert(0, _gpt_sovits_root)
+    from poj_to_tailo import normalize as _poj_to_tailo
 
 # ---------------------------------------------------------------------------
 # POJ inventory
@@ -199,7 +220,14 @@ _TOKEN_RE = re.compile(
 
 
 def text_normalize(text):
-    """Light normalisation: map smart quotes / Chinese punctuation to ASCII."""
+    """Light normalisation: map smart quotes / Chinese punctuation to ASCII.
+
+    Also runs POJ→Tâi-lô orthography normalization (idempotent) so the
+    downstream g2p sees one orthography only.  This is the inference
+    side of the same fix wired into ``sandhi_preprocessor.apply_sandhi``
+    for training-prep paths.
+    """
+    text = _poj_to_tailo(text)
     for src, dst in _PUNCT_MAP.items():
         text = text.replace(src, dst)
     # Collapse the POJ enclitic marker `--` to a single hyphen.

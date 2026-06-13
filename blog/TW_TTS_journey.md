@@ -6,6 +6,12 @@
 - Weights + demos: <https://huggingface.co/KaedeTai/gpt-sovits-tw>
 - Full docs: [`TAIWANESE.md`](https://github.com/KaedeTai/GPT-SoVITS/blob/main/TAIWANESE.md)
 
+> **Companion architecture guide.** This post is the lived-experience narrative.
+> For the first-principles architectural deep-dive — how S1, S2, the RVQ codebook,
+> and the TW vocab extension actually work, with `path:line` citations into the
+> code — see [`docs/architecture/index.html`](../docs/architecture/index.html)
+> ([中文版](../docs/architecture/index.zh-tw.html)).
+
 ---
 
 ## Why I did this
@@ -93,7 +99,9 @@ I made five attempts (v3 through v7). All failed. The audit lives in `~/tts/_f5_
 
 **Why it failed, in one sentence:** new vocab rows are random-Gaussian at initialization, **nearly orthogonal** (cosine similarity ≈ 0.044) **to the trained DiT input manifold**. Freezing DiT means it projects orthogonal inputs to ~zero. Unfreezing means it pulls attention/FFN weights toward TW-only routing and forgets everything else. There is no in-between for character-level single-stage models, at least with the corpus sizes I had.
 
-GPT-SoVITS sidesteps this by being two-stage: S1 is small, easily fine-tuned, and its output is discrete tokens that S2 already knows how to consume. The new TW token IDs feed into the *same* S2 codebook space the model already understands. F5-TTS-TW closed permanently.
+GPT-SoVITS sidesteps this by being two-stage: S1 is small, easily fine-tuned, and its output is discrete tokens that S2 already knows how to consume. The new TW token IDs feed into the *same* S2 codebook space the model already understands.
+
+*Update 2026-05-28*: I came back to F5-TTS-TW for v8 through v12-scratch over the following weeks — per-syllable PUA, density matching, Phase-A-freeze-then-unfreeze, low-LR fine-tune resumes from the user-preferred ckpt, aggressive overfit, and finally a from-scratch random-init run. Every attempt shifted *which* failure mode I hit (forgetting vs no-learning vs NaN), not whether I hit one. The architecture-data mismatch is the controlling variable: F5-TTS expects ~100k+ hours of pretraining and I have ~16h. Twelve versions, all failed. F5-TTS-TW is now permanently retired — full post-mortem in [`_f5_tts_tw_POSTMORTEM.md`](https://github.com/KaedeTai/GPT-SoVITS/blob/main/_f5_tts_tw_POSTMORTEM.md) (in the parent `tts/` repo).
 
 ### Phase 3: the MLX inference port (which succeeded)
 

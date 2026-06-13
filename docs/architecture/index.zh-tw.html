@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPT-SoVITS 架構 — 從第一原理出發的指南（台語版）</title>
+<style>
+:root{
+  --bg:#fbfaf7;
+  --fg:#1d1c19;
+  --muted:#6b665c;
+  --rule:#e6e2d8;
+  --accent:#2b6cb0;
+  --accent2:#c05621;
+  --flow:#2f855a;
+  --warn:#b7791f;
+  --bad:#9b2c2c;
+  --code-bg:#f3efe6;
+  --code-fg:#1a1817;
+  --keyword:#7c2d12;
+  --string:#2f6f3a;
+  --number:#7d2a8a;
+  --comment:#8a8475;
+  --func:#0b528c;
+  --link:#1a5fa3;
+  --pill-zh:#3182ce;
+  --pill-tw:#dd6b20;
+  --pill-en:#319795;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC","Noto Sans CJK TC",sans-serif;
+  font-size:17px;line-height:1.75}
+body{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav.toc{
+  position:sticky;top:0;align-self:start;height:100vh;overflow:auto;
+  padding:24px 18px;border-right:1px solid var(--rule);background:#f4f0e6;
+  font-size:14px}
+nav.toc h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 12px 0}
+nav.toc ol{list-style:none;padding:0;margin:0;counter-reset:s}
+nav.toc li{margin:6px 0;counter-increment:s}
+nav.toc a{color:var(--fg);text-decoration:none;display:block;padding:3px 6px;border-radius:4px}
+nav.toc a:hover{background:#e7e1d2}
+nav.toc a:before{content:counter(s) ". ";color:var(--muted)}
+nav.toc .sub{margin-left:14px;font-size:13px;color:var(--muted)}
+nav.toc .sub a:before{content:""}
+main{padding:48px 56px;max-width:920px}
+header.title{margin-bottom:32px;padding-bottom:18px;border-bottom:1px solid var(--rule)}
+header.title h1{font-size:34px;line-height:1.22;margin:0 0 8px 0;letter-spacing:-.01em}
+header.title .sub{color:var(--muted);font-size:16px;line-height:1.7}
+header.title .meta{margin-top:14px;font-size:13px;color:var(--muted)}
+h2{font-size:26px;margin:48px 0 6px 0;line-height:1.25;letter-spacing:-.005em}
+h2 .num{color:var(--muted);margin-right:6px;font-variant-numeric:tabular-nums}
+h2 + .sub{color:var(--muted);margin:0 0 16px 0;font-size:15px;font-style:italic}
+h3{font-size:19px;margin:32px 0 8px 0;color:#2a261e}
+h4{font-size:16px;margin:22px 0 6px 0;color:#3d362a;letter-spacing:.03em}
+p{margin:10px 0}
+a{color:var(--link)}
+code{background:var(--code-bg);padding:1px 6px;border-radius:3px;
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:.92em;color:var(--code-fg)}
+pre{background:var(--code-bg);padding:14px 16px;border-radius:6px;overflow-x:auto;
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;line-height:1.55;
+  border:1px solid var(--rule)}
+pre code{background:transparent;padding:0}
+.k{color:var(--keyword);font-weight:600}
+.s{color:var(--string)}
+.n{color:var(--number)}
+.c{color:var(--comment);font-style:italic}
+.f{color:var(--func)}
+.cite{font-family:"SF Mono",Menlo,monospace;font-size:.88em;color:var(--muted);
+  background:#eee8d8;padding:1px 5px;border-radius:3px}
+.cite a{color:var(--link);text-decoration:none}
+.callout{background:#f4ebd3;border-left:4px solid var(--warn);
+  padding:14px 18px;margin:18px 0;border-radius:0 6px 6px 0}
+.callout.bug{background:#fbe7e6;border-left-color:var(--bad)}
+.callout.insight{background:#e3eef9;border-left-color:var(--accent)}
+.callout.note{background:#e6f1e7;border-left-color:var(--flow)}
+.callout h4{margin-top:0}
+figure{margin:20px 0;text-align:center}
+figure svg{max-width:100%;height:auto;display:block;margin:0 auto;
+  background:#fff;border:1px solid var(--rule);border-radius:6px;padding:16px}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;font-style:italic}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}
+table th,table td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+table th{background:#eee8d8;font-weight:600}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;
+  font-weight:600;color:#fff;vertical-align:middle;margin:0 2px}
+.pill.s1{background:var(--accent)}
+.pill.s2{background:var(--accent2)}
+.pill.flow{background:var(--flow)}
+.pill.tw{background:var(--pill-tw)}
+.pill.zh{background:var(--pill-zh)}
+.pill.en{background:var(--pill-en)}
+audio{display:block;margin:8px 0;width:100%;max-width:520px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:900px){
+  body{grid-template-columns:1fr}
+  nav.toc{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--rule)}
+  main{padding:32px 24px}
+  .grid2{grid-template-columns:1fr}
+}
+hr.section{border:none;border-top:1px dashed var(--rule);margin:48px 0}
+.tone{font-variant:small-caps}
+.hl-s1{color:var(--accent);font-weight:600}
+.hl-s2{color:var(--accent2);font-weight:600}
+.hl-flow{color:var(--flow);font-weight:600}
+.eq{font-family:"SF Mono",Menlo,monospace;background:#f6f1e1;
+  padding:6px 12px;border-radius:4px;display:inline-block;margin:4px 0}
+.footer{margin:64px 0 24px 0;padding-top:18px;border-top:1px solid var(--rule);
+  color:var(--muted);font-size:13px}
+.lang-switch{position:absolute;top:18px;right:24px;font-size:13px;
+  background:#eee8d8;border:1px solid var(--rule);border-radius:14px;
+  padding:4px 10px;color:var(--muted);z-index:10}
+.lang-switch a{color:var(--link);text-decoration:none;font-weight:600}
+.lang-switch .cur{color:var(--fg);font-weight:700}
+.lang-switch .sep{color:var(--rule);margin:0 6px}
+@media (max-width:900px){.lang-switch{position:static;display:inline-block;margin-bottom:12px}}
+</style>
+</head>
+<body>
+
+<nav class="toc">
+<h2>目錄</h2>
+<a href="#s0" style="display:block;padding:3px 6px;color:var(--accent);font-weight:600;text-decoration:none;margin-bottom:8px;border-bottom:1px dotted var(--rule)">0. 背景知識 — ML / TTS 入門</a>
+<ol>
+  <li><a href="#s1">概觀與設計哲學</a></li>
+  <li><a href="#s2">語意符記橋接</a></li>
+  <li><a href="#s3">S1：自迴歸 GPT（文字 → 符記）</a></li>
+  <li><a href="#s4">S2：SoVITS（符記 → 波形）</a></li>
+  <li><a href="#s5">訓練流程</a></li>
+  <li><a href="#s6">推理流程</a></li>
+  <li><a href="#s7">台語特化</a></li>
+  <li><a href="#s8">評估方法</a></li>
+  <li><a href="#s9">壞掉的 / 進行中 / 未來</a></li>
+</ol>
+<div class="sub" style="margin-top:24px">
+  <a href="../../blog/TW_TTS_journey.zh-tw.md">▸ 台語旅程部落格</a><br>
+  <a href="../../TAIWANESE.zh-tw.md">▸ TAIWANESE.zh-tw.md</a>
+</div>
+</nav>
+
+<main>
+
+<div class="lang-switch"><a href="index.html">EN</a><span class="sep">|</span><span class="cur">zh-tw</span></div>
+
+<header class="title">
+<h1>GPT-SoVITS 架構 — 從第一原理出發的指南</h1>
+<div class="sub">一份針對台語（Tâi-gí）生產堆疊註解過的兩階段神經 TTS 解析 — 描述這個 repo 裡的系統實際上是如何運作的，並附上指向 <code>~/tts/GPT-SoVITS/</code> 的程式碼引用。</div>
+<div class="meta">版本：TW production（r4 e15 S2 + arm_A e15 三語 S1 + sandhi v1 + ref-001）。預估閱讀時間 ≈ 45–60 分鐘（含背景入門）。所有架構層面的主張都附上 <span class="cite">path:line</span> 級的程式碼引用作為依據。</div>
+</header>
+
+<section id="s0">
+<h2><span class="num">0.</span> 背景知識 — 機器學習與 TTS 的入門</h2>
+<p class="sub">如果你已經能解釋什麼是 GPT、BERT、HuBERT、attention、自迴歸取樣、RVQ 碼本、GAN、normalizing flow，可以直接跳到第 1 節。如果不行：先讀這節。文件後面預設你已經懂這些概念了。</p>
+
+<h3>0.1 — 模型、符記（token）、嵌入（embedding）、詞彙表</h3>
+
+<p><strong>神經網路模型</strong>就是一長串可微分的數學運算，裡面有大量可學習的參數（一堆數字 — 權重）。訓練的過程就是：餵輸入、算出輸出有多錯（叫做 <em>loss</em>，損失）、把每個參數朝著「會讓 loss 變小」的方向微微推一下。這個過程叫做「梯度下降」。</p>
+
+<p>現代的語言與語音模型，不是直接處理原始字元或原始音訊取樣。它們會先把輸入切成<strong>符記（token）</strong> — 小型的離散單元。對文字模型來說，token 通常是 sub-word piece 或音素；對這個 codebase 裡的語音模型，token 是<em>碼本索引（codebook index）</em>（等等就會解釋）。所有可能 token 的集合叫做<strong>詞彙表（vocabulary）</strong>（這個 codebase 在台語擴充後是 1033 個音素 token）。</p>
+
+<p>詞彙表裡每個 token 都會配上一個可學習的<strong>嵌入（embedding）</strong> — 一個由浮點數組成的向量（這裡是 512 維）。你可以把 embedding 表想成一張巨大的試算表：每個 token 一列、512 個欄位。訓練過程會更新這些列，讓語意相近的 token 拿到相近的向量。任何 transformer 拿到一串 token 的第一件事，就是去查這張表。</p>
+
+<p class="eq">詞彙表（1033 個 token） → embedding 表（1033 × 512 浮點數） → 每個 token 一個向量</p>
+
+<h3>0.2 — Transformer 架構，一分鐘看完</h3>
+
+<p><strong>Transformer</strong> 是一疊形狀相同的層（在 S1 裡是 24 層）。每一層做兩個運算，每個運算外面都包著一個 residual connection：</p>
+
+<ol>
+  <li><strong>Self-attention（自注意力）。</strong>對每個 token 位置，模型會計算<em>所有其他位置 embedding 的加權平均</em>。權重是學出來的 softmax 分數，問的是「位置 j 對位置 i 有多相關？」這就是讓模型能「看到」相關上下文的運算 — 例如，生成下一個語意符記時，會回去看當前在發聲的那個音素。</li>
+  <li><strong>Feed-forward（MLP）。</strong>每個位置獨立地通過一個含一層 hidden layer 的小型全連接網路（S1 的寬度是 2048）。</li>
+</ol>
+
+<p><strong>Multi-head attention（多頭注意力）</strong>＝模型把 attention 運算平行做 N 次（S1 是 16 個 head），每一次用不同的學習投影，最後串接起來再投影回去。直覺：不同的 head 可以學去注意不同的關係（一個 head 抓「最近的母音」、另一個抓「3 個 token 之前的音節邊界」之類）。</p>
+
+<p>這個架構出自「Attention Is All You Need」（Vaswani et al. 2017），是幾乎每一個現代大型語言模型的基礎。</p>
+
+<h3>0.3 — GPT vs BERT — encoder 跟 decoder 的差別</h3>
+
+<p>Transformer 有兩種版本，差別在每個 token 被允許注意到什麼：</p>
+
+<table>
+<thead><tr><th>版本</th><th>注意力遮罩</th><th>怎麼訓練</th><th>適合做什麼</th><th>範例</th></tr></thead>
+<tbody>
+<tr><td><strong>Encoder</strong>（雙向）</td><td>每個 token 可以注意到所有其他 token，包括未來位置</td><td>masked-token prediction（遮掉 15% 的輸入，叫模型預測填回去）</td><td>理解：分類、抽 embedding、找關鍵片段</td><td>BERT、RoBERTa、HuBERT</td></tr>
+<tr><td><strong>Decoder</strong>（因果 / 自迴歸）</td><td>每個 token 只能注意到<em>前面</em>的位置</td><td>next-token prediction（給 token 1..N、預測 N+1）</td><td>生成：文字、程式碼、音訊</td><td>GPT、LLaMA、Claude</td></tr>
+</tbody>
+</table>
+
+<p><strong>BERT</strong> = Bidirectional Encoder Representations from Transformers（Devlin et al. 2018）。一個 encoder transformer，用文字訓練，方式是隨機遮掉一些字、要模型填回去。結果：模型學會給每個字一個帶上下文資訊的向量，向量本身會吸收整句話的脈絡。BERT 自己不生成 — 它輸出每個 token 一個向量，給下游任務用。</p>
+
+<p><strong>GPT</strong> = Generative Pre-trained Transformer（Radford et al. 2018+）。一個 decoder transformer，用文字訓練，方式是 next-token prediction。結果：模型可以一次一個 token 地<em>生成</em>文字。ChatGPT、Claude、所有現代聊天機器人都是這個模型族的後代。</p>
+
+<p><strong>這些東西在這個 codebase 裡怎麼出現：</strong></p>
+<ul>
+  <li><strong>S1 是 GPT 風格</strong> — 一個 decoder-only transformer，輸入音素 + 參考音檔，一次一個 token 地生成語意符記。「GPT-SoVITS」名字裡的「GPT」就是在指這個。</li>
+  <li><strong>BERT 在 S1 裡是輔助輸入</strong> — 模型把輸入文字餵進一個預訓練過的 Chinese-BERT、抽出每個 token 一個 1024 維上下文向量、投影到 512 維、再加到自己的音素 embedding 上。BERT 特徵帶來的是純音素 ID 沒有的上下文 / 韻律訊號。</li>
+  <li><strong>HuBERT 也是 encoder 風格</strong> — 它是語音版的 BERT（下一小節）。</li>
+</ul>
+
+<h3>0.4 — HuBERT 與自監督語音模型</h3>
+
+<p><strong>HuBERT</strong> = Hidden-Unit BERT（Hsu et al. 2021）。一個用原始音訊（不是文字）訓練的 transformer encoder。架構上跟 BERT 類似，但輸入是音訊幀（先經過一個小型 CNN 前端，把原始取樣壓到 50 Hz），訓練目標是去預測「上一次迭代抽出來的特徵做 offline k-means 的 cluster ID」。不需要逐字稿 — 這就是<strong>自監督學習（self-supervised learning）</strong>。</p>
+
+<p>結果：HuBERT 對每 ~20 ms 音訊幀輸出一個 768 維向量。關鍵的是，這些向量會<em>依語音內容分群</em>（母音 vs 塞音 vs 擦音 等等），即使從來沒人告訴它什麼是音素。模型是從幾百萬小時的無標註音訊裡自己摸出來的。</p>
+
+<p>在這個 codebase 裡，cnhubert 前端（<span class="cite">feature_extractor/cnhubert.py</span>）會把任何輸入音訊抽成這些 768 維向量。這些向量接著進入 RVQ 碼本（下一小節）變成 S1 要生成的離散語意符記。</p>
+
+<div class="callout note">
+<h4>為什麼用華語訓的 HuBERT 對台語也能用</h4>
+<p>這是讓整個台語擴充得以成立的經驗奇蹟。HuBERT 學到的是語音<em>類別</em>（喉塞音的形狀、清擦音的形狀），不是語言專屬的符號。台語跟華語在底層的語音類別上大部分是共享的 — 差別主要是哪些組合合法、聲調怎麼對映到聲學模式。所以就算 HuBERT 在預訓練時從沒看過台語，它的碼本對相關的聲學區域涵蓋得很好。第 2 節會完整展開這件事。</p>
+</div>
+
+<h3>0.5 — 自迴歸 vs 非自迴歸生成</h3>
+
+<p><strong>自迴歸（autoregressive，AR）：</strong>一次生成一個元素，每一個都以前面所有元素為條件。推理時很慢（時間軸不能平行化 — 第 N+1 個 token 依賴第 N 個），但每一步都看得到完整生成歷史。多數 LLM（GPT、Claude、LLaMA）都是 AR。</p>
+
+<p><strong>非自迴歸（non-autoregressive，NAR）：</strong>所有輸出元素平行生成，只以某個輸入的 encoded 表示為條件。推理時很快（一次 forward pass），但比較難建模輸出位置之間的細緻依賴。</p>
+
+<p>這個 codebase 把問題拆開：<strong>S1 是 AR</strong>（慢但聰明 — 決定要吐哪些語意符記），<strong>S2 是 NAR</strong>（快 — 一次 forward 把這些符記轉成波形）。這個拆分是核心工程決定。詳見第 1 節。</p>
+
+<h3>0.6 — 向量量化（VQ）與碼本</h3>
+
+<p><strong>碼本（codebook）</strong>是一組大小固定的向量 — 例如 1024 個向量、每個 768 維。<strong>向量量化（VQ）</strong>就是把一個輸入向量換成「距離最近的碼本項目的索引（一個整數）」。連續向量沒了，留下的是一個整數，指向碼本裡的某一格。</p>
+
+<p class="eq">連續 768 維向量  →  1024 個碼本項目裡距離最近的那個  →  一個介於 [0, 1024) 的整數</p>
+
+<p>這就是連續訊號（音訊特徵）變成離散序列（整數）、可以被語言模型處理的方式。碼本本身在訓練時學出來 — 項目會漂到輸入空間中實際出現的區域。</p>
+
+<p><strong>Residual VQ（RVQ）</strong>是把這件事分多個階段做：先量化一次、取殘差（原始 − 量化後）、用第二個碼本量化殘差、繼續。階段越多重建越細。這個 codebase 用 <code>n_q=1</code> — 單一階段 VQ。這是最簡單的設定，能用是因為 S2 不需要 pixel-perfect 重建（它有 GAN 來清高頻）。</p>
+
+<h3>0.7 — Mel-spectrogram、GAN、normalizing flow、VITS</h3>
+
+<p>S2 混了好幾個概念。快速定義：</p>
+
+<p><strong>Mel-spectrogram（梅爾頻譜）</strong>是音訊的 2-D 表示：一軸是時間、另一軸是頻率 bin，bin 的間距以 <em>mel scale</em> 為準（感知上均勻 — 低頻有比較多 bin，那是人耳對音高解析最細的範圍）。音訊 ML 中常用的中介表示 — 對模型來說比原始取樣好處理。</p>
+
+<p><strong>GAN</strong> = Generative Adversarial Network（Goodfellow et al. 2014）。兩個模型互相對抗訓練。<strong>generator（生成器）</strong>產出假樣本（這裡是音訊波形）。<strong>discriminator（判別器）</strong>嘗試分辨真假。Generator 的 loss 是「騙過 discriminator」。收斂後，generator 的輸出跟真實資料無法區分。<strong>HiFi-GAN</strong>（Kong et al. 2020）是一個專門把聲學特徵轉成波形的 GAN 架構；S2 的 decoder 是 HiFi-GAN 風格的。</p>
+
+<p><strong>Normalizing flow</strong> = 一疊可逆的數學變換。讓你能在複雜機率分布跟簡單 Gaussian 之間雙向映射，用同一組權重。你想從複雜分布取樣、但手邊只有 Gaussian 時就會用到。第 4 節提到的「Glow 式 coupling」就是一種具體的 flow 架構。</p>
+
+<p><strong>KL divergence</strong>（Kullback–Leibler）量測兩個機率分布有多不一樣。非對稱：一般情況下 KL(p ‖ q) ≠ KL(q ‖ p)。這裡作為 loss 項把「從真實音訊算出來的 posterior」跟「從文字算出來的 prior」對齊。強迫兩者對齊，意思是推理時可以從 prior 取樣、結果仍然在分佈內。</p>
+
+<p><strong>VITS</strong> = Variational Inference for end-to-end TTS（Kim &amp; Kim 2021）。S2 承襲的架構樣板。組合了：posterior encoder（看真實音訊 → 產出 latent）、prior network（看文字 → 產出目標 latent 分布）、normalizing flow（對齊 posterior 與 prior）、GAN 訓練的 decoder（latent → 波形）。整套端到端訓練。</p>
+
+<h3>0.8 — 音素與 g2p</h3>
+
+<p><strong>音素（phoneme）</strong>是一個語言中最小、能區別意義的聲音單位。英文 /p/ 跟 /b/ 是不同音素，因為「pat」跟「bat」意思不同。華語「ma」的三聲 vs 一聲是聲調音素 — 是不同的詞。</p>
+
+<p><strong>g2p</strong> = grapheme-to-phoneme（字形到音素）。把寫下來的字元（字形）轉成音素序列的過程。這個 codebase 對華語的處理是把每個字拆成拼音聲母 + 韻母 + 聲調；對台語則是把每個 POJ 音節拆成聲母 + 韻基 + 韻尾 + 聲調。g2p 前端（台語的在 <span class="cite">text/taiwanese.py</span>）是使用者輸入文字與模型詞彙表之間的橋樑。</p>
+
+<h3>0.9 — Fine-tune（微調）vs 從頭訓練</h3>
+
+<p><strong>從頭訓練（training from scratch）</strong>＝從隨機權重出發，在大型語料上訓練到模型學會任務。很貴 — 需要超大資料集跟算力。一個典型的大型 LLM 訓練 run 要花上百萬美元。</p>
+
+<p><strong>微調（fine-tuning）</strong>＝拿一個已經在大型通用語料上預訓練過的模型，在比較小、領域特定的語料上繼續訓練。模型保留預訓練得到的通用知識，但會適應到新領域。便宜得多。這個專案幾乎所有東西都是微調，不是從頭訓練。</p>
+
+<p>具體來說：上游的 <code>s1v3.ckpt</code> 與 <code>s2Gv2Pro.pth</code> 是 GPT-SoVITS 作者群在大型多語語料上訓出來的。使用者把這些下載下來，在一個 ~16 小時的台語語料上微調，產出台語生產用的 checkpoint。</p>
+
+<h3>0.10 — 快速查表：文件後面會反覆出現的維度與速率</h3>
+
+<table>
+<thead><tr><th>名稱</th><th>數值</th><th>原因</th></tr></thead>
+<tbody>
+<tr><td>取樣率（輸出）</td><td>32 kHz</td><td>每秒 32 000 個音訊取樣點。S2 以這個速率產出音訊。</td></tr>
+<tr><td>取樣率（HuBERT 輸入）</td><td>16 kHz</td><td>32 kHz 的一半。cnhubert 前端會把輸入重新採樣下來。</td></tr>
+<tr><td>HuBERT 幀率</td><td>50 Hz</td><td>每 20 ms 16 kHz 音訊出一個 768 維特徵向量。</td></tr>
+<tr><td>語意符記速率</td><td>25 Hz</td><td>HuBERT 50 Hz 被一個 stride-2 卷積在量化前砍半。每 40 ms 音訊一個 token。</td></tr>
+<tr><td>S2 hop length</td><td>640 取樣</td><td>32000 / 640 = 50 Hz mel 幀率。S2 內部的 flow + decoder 用。</td></tr>
+<tr><td>HuBERT hidden 維度</td><td>768</td><td>每個語音特徵向量的大小。</td></tr>
+<tr><td>S1 hidden 維度</td><td>512</td><td>比 HuBERT 小 — S1 是個小型 AR 模型。</td></tr>
+<tr><td>S1 層數 / head 數</td><td>24 / 16</td><td>深但窄；總參數量 ~80M。</td></tr>
+<tr><td>RVQ 詞彙大小</td><td>1024 + 1 EOS</td><td>S1 要生成的語意符記詞彙表。</td></tr>
+<tr><td>音素詞彙大小（TW）</td><td>1033 = 732 + 301</td><td>732 個 zh 音素 + 301 個附加的 TW 音素。</td></tr>
+<tr><td>BERT 輸出維度</td><td>1024</td><td>Chinese-BERT 的 hidden 維度。加進 S1 之前會投影到 512。</td></tr>
+<tr><td>1 個語意符記 =</td><td>~40 ms 音訊</td><td>= 32 kHz 下 1280 個取樣。所以 1 秒 ≈ 25 個 token；5 秒 ≈ 125 個 token。</td></tr>
+</tbody>
+</table>
+
+<div class="callout insight">
+<h4>如果你只記得這節 4 件事</h4>
+<ol>
+  <li><strong>GPT 一次生成一個 token（自迴歸）。</strong>BERT 是雙向讀取、產出每個位置的特徵，但自己不生成。</li>
+  <li><strong>HuBERT 就是音訊版的 BERT。</strong>自監督、在音素層級上與語言無關、每個音訊幀輸出 768 維特徵。</li>
+  <li><strong>碼本把連續向量變成離散整數。</strong>這個 repo 用 RVQ n_q=1：每 40 ms 音訊變成一個介於 [0, 1024) 的整數。</li>
+  <li><strong>S1 決定要吐哪些 token；S2 把 token 算成音訊。</strong>如果聽起來不對，先問「是誰錯了」 — 這個問題撐起了專案裡每一次 debug。</li>
+</ol>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s1">
+<h2><span class="num">1.</span> 概觀與設計哲學</h2>
+<p class="sub">為什麼兩階段架構，在多數非大廠實踐者實際擁有的資料規模下，會贏過單階段。</p>
+
+<p><strong>GPT-SoVITS</strong> 是一個兩階段神經文字轉語音系統，最早由 <em>RVC-Boss</em> 與一群 GitHub 上的社群貢獻者釋出（<a href="https://github.com/RVC-Boss/GPT-SoVITS">RVC-Boss/GPT-SoVITS</a>，MIT 授權）。它在概念上承襲自 VALL-E（Microsoft, 2023）與 SoVITS（社群版 VITS 變體）。它最關鍵的架構承諾是：把語音合成清楚地切成兩個階段，中間由一個離散瓶頸連接：</p>
+
+<p class="eq">text → <span class="hl-s1">S1 (autoregressive GPT)</span> → semantic tokens → <span class="hl-s2">S2 (non-autoregressive vocoder)</span> → waveform</p>
+
+<p><span class="hl-s1">第一階段（S1）</span>是一個小型的 decoder-only transformer，輸入是音素 ID 加上 BERT 編碼過的文字，輸出是一串<em>語意碼本索引（semantic codebook indices）</em> — 每 ~40 ms 音訊一個。<span class="hl-s2">第二階段（S2）</span>是一個非自迴歸的 VITS 風格 flow + GAN 聲碼器，接收這些離散符記加上一段參考音檔，輸出 32 kHz 波形。推理是各跑一次正向；訓練則是用兩個分開的損失函數各訓練一次。</p>
+
+<p>這件事為什麼重要 — 以及使用者為什麼會花六個月在這個 codebase 而不是其他更花俏的東西 — 在下一段。</p>
+
+<h3>兩階段為什麼贏過一階段（實作上的體感）</h3>
+
+<p>對於多數 TTS 實踐者來說，如果語料 &lt; 100 小時、目標語言又不是英文或華語，最主要的成本<em>並不是</em>波形品質。是<em>跨語言擴充</em>：在不破壞既有知識的前提下，幫一個預訓練模型加入新的音素集合。具有離散瓶頸的兩階段架構，比單階段字元級模型在這件事上要好太多：</p>
+
+<ul>
+  <li><strong>S1 小、S2 大。</strong>S1 微調很快（在筆電上幾小時就行），而且新的詞彙列只需要在這裡「落地」。大型聲碼器 S2 在 S1 重新訓練期間實質上維持凍結。<span class="cite">configs/s1longer.yaml — n_layer=24, hidden_dim=512</span></li>
+  <li><strong>離散中介層。</strong>S1 吐出碼本索引。S2 早就講得通碼本索引這種語言。在 S1 加新的<em>輸入</em>音素符記，並不會逼 S2 去學新的<em>輸出</em>連續方向。</li>
+  <li><strong>每音節一個原子化符記。</strong>一個台語音節就是一個符記組合（<code>tw_p</code> + <code>tw_a</code> + <code>tw_T2</code>）。不需要「把字拆成字母，讓模型自己學音韻」 — 音韻直接烘在 tokenization 裡。<span class="cite">text/taiwanese.py:98</span></li>
+</ul>
+
+<p>使用者是透過失敗才看清楚這件事的。把台語 pipeline 移植到 F5-TTS（一個單階段的 flow-matching DiT 模型）的十二次嘗試全都失敗（<a href="../../../_f5_tts_tw_POSTMORTEM.md">postmortem</a>）。根本原因是：新增的詞彙列在初始化時是隨機 Gaussian、和已訓練的 DiT 輸入流形<em>幾乎正交</em>（cos-sim ≈ 0.044）。凍結 DiT 等於把正交輸入投影到零（無法學習）。解凍 DiT 則會讓 attention/FFN 權重被新列拉著走，原本的英文 / 華語 prior 也跟著崩掉（catastrophic forgetting）。對字元級單階段模型，在我們這種語料規模下，根本沒有中間地帶。GPT-SoVITS 完全繞開了這個問題 — 因為 S1 小（容易微調），而且它的輸出是離散符記，S2 早就知道怎麼消費這些符記。</p>
+
+<figure>
+<svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg" aria-label="Two-stage architecture overview">
+  <defs>
+    <marker id="ar" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+    <marker id="ar2" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#6b665c"/>
+    </marker>
+  </defs>
+  <rect x="20" y="140" width="120" height="60" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="80" y="170" text-anchor="middle" font-size="14" font-weight="600">POJ text</text>
+  <text x="80" y="190" text-anchor="middle" font-size="11" fill="#6b665c">"Lí tsia&#803;h-pá--bē?"</text>
+  <rect x="170" y="140" width="120" height="60" rx="6" fill="#fff" stroke="#6b665c"/>
+  <text x="230" y="168" text-anchor="middle" font-size="13" font-weight="600">g2p + sandhi</text>
+  <text x="230" y="188" text-anchor="middle" font-size="11" fill="#6b665c">taiwanese.py</text>
+  <text x="320" y="135" text-anchor="middle" font-size="11" fill="#6b665c">phoneme IDs</text>
+  <text x="320" y="148" text-anchor="middle" font-size="11" fill="#6b665c">(1033-vocab)</text>
+  <rect x="340" y="120" width="180" height="100" rx="8" fill="#e3eef9" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="430" y="148" text-anchor="middle" font-size="16" font-weight="700" fill="#2b6cb0">S1 — GPT</text>
+  <text x="430" y="168" text-anchor="middle" font-size="12" fill="#1a3a52">24 layers, hidden 512</text>
+  <text x="430" y="184" text-anchor="middle" font-size="12" fill="#1a3a52">autoregressive</text>
+  <text x="430" y="202" text-anchor="middle" font-size="11" fill="#6b665c">text → semantic tokens</text>
+  <text x="555" y="135" text-anchor="middle" font-size="11" fill="#6b665c">semantic tokens</text>
+  <text x="555" y="148" text-anchor="middle" font-size="11" fill="#6b665c">(1025-vocab, RVQ)</text>
+  <rect x="580" y="120" width="180" height="100" rx="8" fill="#fdebd0" stroke="#c05621" stroke-width="2"/>
+  <text x="670" y="148" text-anchor="middle" font-size="16" font-weight="700" fill="#c05621">S2 — SoVITS</text>
+  <text x="670" y="168" text-anchor="middle" font-size="12" fill="#5a2d10">v2Pro vocoder</text>
+  <text x="670" y="184" text-anchor="middle" font-size="12" fill="#5a2d10">flow + GAN</text>
+  <text x="670" y="202" text-anchor="middle" font-size="11" fill="#6b665c">tokens + ref → wave</text>
+  <rect x="790" y="140" width="80" height="60" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="830" y="170" text-anchor="middle" font-size="14" font-weight="600">32 kHz wav</text>
+  <line x1="140" y1="170" x2="170" y2="170" stroke="#2f855a" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="290" y1="170" x2="340" y2="170" stroke="#2f855a" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="520" y1="170" x2="580" y2="170" stroke="#2f855a" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="760" y1="170" x2="790" y2="170" stroke="#2f855a" stroke-width="2" marker-end="url(#ar)"/>
+  <rect x="540" y="270" width="170" height="50" rx="6" fill="#fff" stroke="#6b665c"/>
+  <text x="625" y="292" text-anchor="middle" font-size="12" font-weight="600">reference wav (3–10 s)</text>
+  <text x="625" y="308" text-anchor="middle" font-size="11" fill="#6b665c">cnhubert + sv embedding</text>
+  <line x1="625" y1="270" x2="640" y2="220" stroke="#6b665c" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ar2)"/>
+  <rect x="170" y="50" width="120" height="40" rx="6" fill="#fff" stroke="#6b665c"/>
+  <text x="230" y="76" text-anchor="middle" font-size="12" font-weight="600">BERT features</text>
+  <line x1="290" y1="90" x2="420" y2="120" stroke="#6b665c" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ar2)"/>
+  <text x="20" y="350" font-size="11" fill="#6b665c">
+    <tspan fill="#2b6cb0" font-weight="700">▮ S1 blue</tspan>
+    <tspan fill="#c05621" font-weight="700" dx="20">▮ S2 orange</tspan>
+    <tspan fill="#2f855a" font-weight="700" dx="20">→ data flow</tspan>
+    <tspan dx="20">--- conditioning</tspan>
+  </text>
+</svg>
+<figcaption>圖 1.1 — 高層資料流。整份文件的顏色標示是一致的：S1 用藍色、S2 用橘色、主要資料流用綠色。</figcaption>
+</figure>
+
+<div class="callout insight">
+<h4>要記住的一個核心洞察</h4>
+<p>S1 和 S2 之間的邊界，就是 <strong>RVQ 碼本</strong>：一個含 1024 個項目的離散詞彙表（<code>vocab_size = 1024 + 1</code>，包含 EOS，<span class="cite">AR/models/t2s_model.py:31, configs/s1longer.yaml:19</span>）。S1 的工作是<em>挑出正確的符記序列</em>。S2 的工作是<em>把拿到的符記算成波形</em>。如果你聽到聲調錯誤，懷疑 S1。如果你聽到氣音多 / 音質糊，懷疑 S2。六個月的誤診都濃縮在這句話裡。</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s2">
+<h2><span class="num">2.</span> 語意符記橋接</h2>
+<p class="sub">語意符記實際上<em>是什麼</em>，以及用華語訓練出來的碼本為什麼對台語 (Hokkien) 也能用。</p>
+
+<p>GPT-SoVITS 裡最被低估的一個元件，就是 S1 和 S2 之間的這個離散瓶頸。其他元件都只是相對標準的 transformer（S1）與 VITS 式 flow + GAN（S2）的組合 — 真正在承重的工程決策，是這個碼本。</p>
+
+<h3>它的機械結構</h3>
+
+<p>拿一段波形。重新採樣到 16 kHz。經過 <strong>Chinese HuBERT</strong> — 一個從 <code>TencentGameMate</code> 衍生家族來的、Transformers 格式 <code>HubertModel</code> — 然後讀出每一幀的 last hidden state。每一幀是一個 768 維的連續向量。<span class="cite">feature_extractor/cnhubert.py:11-37</span></p>
+
+<pre><code><span class="k">from</span> transformers <span class="k">import</span> Wav2Vec2FeatureExtractor, HubertModel
+
+<span class="k">class</span> <span class="f">CNHubert</span>(nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, x):
+        input_values = self.feature_extractor(x, return_tensors=<span class="s">"pt"</span>,
+                                              sampling_rate=<span class="n">16000</span>).input_values.to(x.device)
+        feats = self.model(input_values)[<span class="s">"last_hidden_state"</span>]
+        <span class="k">return</span> feats   <span class="c"># [B, T, 768]</span>
+</code></pre>
+
+<p>這些連續特徵接著經過一個 <strong>residual vector quantizer (RVQ)</strong>，<code>n_q=1</code> 層、<code>bins=1024</code> 個碼本項目。輸出是：每 ~40 ms 音訊一個介於 <code>[0, 1024)</code> 之間的整數。<span class="cite">module/models.py:929 — ResidualVectorQuantizer(dimension=768, n_q=1, bins=1024)</span></p>
+
+<pre><code><span class="c"># module/models.py L929 — inside SynthesizerTrn.__init__</span>
+self.quantizer = ResidualVectorQuantizer(dimension=ssl_dim, n_q=<span class="n">1</span>, bins=<span class="n">1024</span>)
+self.freeze_quantizer = freeze_quantizer   <span class="c"># default True in v2Pro config</span>
+</code></pre>
+
+<p>「幀率」在這裡有個值得一提的小細節。HuBERT 跑在 50 Hz（每 20 ms 一個特徵向量）。程式碼會選擇性地在 quantizer 前面接一個 stride-2 的 1-D 卷積（<code>self.ssl_proj</code>），把率降半到 25 Hz，由 <code>semantic_frame_rate</code> 設定控制。v2Pro 設定用的是 <code>"25hz"</code>。<span class="cite">configs/s2v2Pro.json — "semantic_frame_rate": "25hz"</span> / <span class="cite">module/models.py:920-930</span></p>
+
+<p>所以一秒的語音變成 25 個整數。一個典型的 5 秒句子大約是 ~125 個符記。對一個小型自迴歸 transformer 來說，這個長度是輕鬆的。</p>
+
+<h3>為什麼離散符記贏過原始 mel</h3>
+
+<p>上一代的 TTS 系統（Tacotron、FastSpeech）用連續 mel-spectrogram 作為 AR 文字到頻譜網路與聲碼器之間的橋接。對 GPT-SoVITS 的使用情境來說，離散語意符記在三個層面上嚴格優於連續 mel：</p>
+
+<ol>
+  <li><strong>離散性允許乾淨的 cross-entropy 訓練目標。</strong>S1 只是個在 1025 個符記詞彙表上的語言模型。沒有頻譜回歸損失、沒有 schedule sampling、沒有 exposure bias 的體操。</li>
+  <li><strong>語意是跨語言的。</strong>HuBERT 是用自監督方式在華語語音上訓練的。然而同一個碼本對台語的語音內容仍然處理得很好 — 因為 HuBERT 學到的特徵會關聯到「抽象意義上的音素」，而不是字元層級的識別。母音是母音、塞音是塞音，就算這個語言從沒在預訓練中出現過。這個經驗上的驚喜，就是讓台語擴充得以成立的關鍵。</li>
+  <li><strong>具有韻律意識。</strong>這些特徵在隱含層面上編碼了音高、能量、時序 — quantizer 不必另外學一個顯式韻律模型。當使用者發現錯誤的<em>聲調</em>是從 S1 而非 S2 跑出來的，背後就是這個機制：聲調被編碼在<em>S1 挑了哪些碼本索引</em>裡面。</li>
+</ol>
+
+<figure>
+<svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" aria-label="Semantic token extraction">
+  <defs>
+    <marker id="arf" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <rect x="20" y="40" width="180" height="60" rx="4" fill="#e6f1e7" stroke="#2f855a"/>
+  <path d="M30,70 Q40,55 50,70 T70,70 T90,55 T110,70 T130,80 T150,60 T170,70 T190,65"
+        fill="none" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="110" y="118" text-anchor="middle" font-size="11" fill="#6b665c">16 kHz audio</text>
+  <rect x="240" y="30" width="160" height="80" rx="6" fill="#fff" stroke="#6b665c"/>
+  <text x="320" y="58" text-anchor="middle" font-size="14" font-weight="700">cn-HuBERT</text>
+  <text x="320" y="76" text-anchor="middle" font-size="11" fill="#6b665c">HubertModel</text>
+  <text x="320" y="92" text-anchor="middle" font-size="11" fill="#6b665c">last_hidden_state</text>
+  <g transform="translate(440,30)">
+    <text x="60" y="-4" text-anchor="middle" font-size="11" fill="#6b665c">[B, T, 768]</text>
+    <rect x="0" y="10" width="120" height="70" rx="3" fill="#f4ebd3" stroke="#b7791f"/>
+    <g stroke="#b7791f" stroke-width=".5">
+      <line x1="20" y1="10" x2="20" y2="80"/>
+      <line x1="40" y1="10" x2="40" y2="80"/>
+      <line x1="60" y1="10" x2="60" y2="80"/>
+      <line x1="80" y1="10" x2="80" y2="80"/>
+      <line x1="100" y1="10" x2="100" y2="80"/>
+    </g>
+    <text x="60" y="100" text-anchor="middle" font-size="11" fill="#6b665c">continuous 50 Hz</text>
+  </g>
+  <rect x="610" y="30" width="160" height="80" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="690" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="#2b6cb0">RVQ codebook</text>
+  <text x="690" y="76" text-anchor="middle" font-size="11" fill="#1a3a52">1024 entries × 768-d</text>
+  <text x="690" y="92" text-anchor="middle" font-size="11" fill="#6b665c">nearest-neighbour lookup</text>
+  <g transform="translate(20,180)">
+    <text x="0" y="-6" font-size="12" fill="#6b665c">semantic tokens (25 Hz, integers in [0, 1024)):</text>
+    <g font-family="SF Mono, monospace" font-size="13">
+      <rect x="0"   y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="22" y="22" text-anchor="middle">372</text>
+      <rect x="50"  y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="72" y="22" text-anchor="middle">812</text>
+      <rect x="100" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="122" y="22" text-anchor="middle">812</text>
+      <rect x="150" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="172" y="22" text-anchor="middle">  5</text>
+      <rect x="200" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="222" y="22" text-anchor="middle">147</text>
+      <rect x="250" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="272" y="22" text-anchor="middle">991</text>
+      <rect x="300" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="322" y="22" text-anchor="middle">991</text>
+      <rect x="350" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="372" y="22" text-anchor="middle">432</text>
+      <rect x="400" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="422" y="22" text-anchor="middle">…</text>
+    </g>
+    <text x="0" y="60" font-size="11" fill="#6b665c">
+      Each token covers ~40 ms. A 5-second sentence ≈ 125 tokens.
+      S1 generates this sequence; S2 decodes it back to a 32 kHz waveform.
+    </text>
+  </g>
+  <line x1="200" y1="70" x2="240" y2="70" stroke="#2f855a" stroke-width="2" marker-end="url(#arf)"/>
+  <line x1="400" y1="70" x2="440" y2="70" stroke="#2f855a" stroke-width="2" marker-end="url(#arf)"/>
+  <line x1="560" y1="70" x2="610" y2="70" stroke="#2f855a" stroke-width="2" marker-end="url(#arf)"/>
+  <line x1="690" y1="110" x2="200" y2="178" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arf)"/>
+</svg>
+<figcaption>圖 2.1 — 從音訊到語意符記。RVQ 碼本是連續語音特徵與 S1 所在離散世界之間的單一接點。</figcaption>
+</figure>
+
+<h3>跨語言語意空間這個洞察</h3>
+
+<p>HuBERT 預訓練看過大量華語、實質上零台語資料。然而你拿一段台語音檔抽特徵、量化下去，用這些碼本索引訓練出來的 S2 一樣可以還原它。為什麼？</p>
+
+<p>像 HuBERT 這種自監督語音模型，學到的特徵會<em>圍繞著語音類別群聚，而不是字元層級的識別</em>。台語跟華語在語音庫存上有大部分是重疊的 — 相同的 /p/、/t/、/k/、相同的母音、部分重疊的聲調系統。差別的地方（送氣的 /tsh/、塞音韻尾 <code>-p -t -k -h</code>、八聲調系統）仍然能從同一組底層聲學特徵<em>組合</em>出來。碼本項目不需要「知道」<code>tw_T8</code> 這個符號的存在，它只需要捕捉一個短促 glottalized 母音的聲學形狀 — 它本來就會這件事。</p>
+
+<p>這就是為什麼<strong>台語擴充不需要重新訓練 cnhubert 前端或 RVQ 碼本</strong>。兩者都維持凍結（<code>freeze_quantizer=True</code>，<span class="cite">configs/s2v2Pro.json — "freeze_quantizer": true</span>）。所有 TW 專屬的學習，都發生在上游（S1 的文字端嵌入）或下游（S2 的參考編碼器與解碼器權重，靠台語音檔微調）。</p>
+
+<div class="callout note">
+<h4>實務上的意義</h4>
+<p>如果你要把一個新的低資源語言加進 GPT-SoVITS，你<em>不需要</em>重新訓練 cnhubert 或 RVQ 碼本。你需要的是：（i）一個能把你的書寫系統轉成音素符記的 g2p 前端；（ii）擴充 <code>text/symbols2*.py</code> 的文字端詞彙；（iii）用你的音檔微調 S1 跟 S2。步驟（i）跟（ii）佔了大部分的工 — 而 S1 微調比 S2 微調更重要。下面第 5 節會把這件事說得更具體。</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s3">
+<h2><span class="num">3.</span> S1 — 自迴歸 GPT</h2>
+<p class="sub">一個用 next-token prediction 來建模<em>文字 → 語意符記</em>的小型 decoder-only transformer。</p>
+
+<h3>架構，一個畫面看完</h3>
+
+<p>S1 是一個標準的 GPT 風格 decoder transformer。類別 <code>Text2SemanticDecoder</code> 定義在 <span class="cite">AR/models/t2s_model.py:260</span>。台語訓練用的超參數從 <span class="cite">configs/s1longer.yaml</span> 載入：</p>
+
+<pre><code><span class="c"># configs/s1longer.yaml</span>
+model:
+  vocab_size: <span class="n">1025</span>          <span class="c"># 1024 RVQ codebook entries + 1 EOS</span>
+  phoneme_vocab_size: <span class="n">512</span>   <span class="c"># overridden to 1033 for v2tw — see §7</span>
+  embedding_dim: <span class="n">512</span>
+  hidden_dim: <span class="n">512</span>
+  head: <span class="n">16</span>
+  linear_units: <span class="n">2048</span>
+  n_layer: <span class="n">24</span>
+  dropout: <span class="n">0</span>
+  EOS: <span class="n">1024</span>
+</code></pre>
+
+<p>也就是 24 層 decoder、隱藏維度 512、16 個 attention head、MLP 寬度 2048、不用 dropout。總參數量大約是 80M。以現代 LLM 的標準來看這非常小 — 而這正是重點。模型小到可以讓 16 小時的台語語料微調真的<em>移動</em>權重，而不是被 regularization 淹沒。</p>
+
+<p>相關的類別結構（<span class="cite">AR/models/t2s_model.py:260-355</span>）：</p>
+
+<pre><code><span class="k">class</span> <span class="f">Text2SemanticDecoder</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(self, config, ...):
+        <span class="c"># Text side: phoneme IDs → vectors + BERT projection</span>
+        self.bert_proj = nn.Linear(<span class="n">1024</span>, self.embedding_dim)
+        self.ar_text_embedding = TokenEmbedding(self.embedding_dim,
+                                                self.phoneme_vocab_size, ...)
+        self.ar_text_position = SinePositionalEmbedding(self.embedding_dim, ...)
+
+        <span class="c"># Audio side: semantic token IDs → vectors</span>
+        self.ar_audio_embedding = TokenEmbedding(self.embedding_dim,
+                                                 self.vocab_size, ...)   <span class="c"># 1025</span>
+        self.ar_audio_position = SinePositionalEmbedding(self.embedding_dim, ...)
+
+        <span class="c"># The transformer trunk</span>
+        self.h = TransformerEncoder(
+            TransformerEncoderLayer(d_model=self.model_dim,
+                                    nhead=self.num_head,
+                                    dim_feedforward=self.model_dim * <span class="n">4</span>,
+                                    dropout=<span class="n">0.1</span>,
+                                    batch_first=<span class="k">True</span>),
+            num_layers=self.num_layers, ...)
+
+        <span class="c"># Output projection back to vocab</span>
+        self.ar_predict_layer = nn.Linear(self.model_dim, self.vocab_size, bias=<span class="k">False</span>)
+</code></pre>
+
+<h3>輸入表達 — 模型怎麼看到一句話</h3>
+
+<p>S1 推理時會以一段<em>參考音檔（reference clip）</em>作為條件：一段 3–10 秒、目標說話者唸過一段已知文字的音訊樣本。模型把四個東西串接成一個長序列，然後只自迴歸地生成最後一段：</p>
+
+<figure>
+<svg viewBox="0 0 900 220" xmlns="http://www.w3.org/2000/svg" aria-label="S1 input sequence construction">
+  <defs>
+    <marker id="brk" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2b6cb0"/>
+    </marker>
+  </defs>
+  <g transform="translate(20,30)">
+    <rect x="0" y="0" width="200" height="50" rx="4" fill="#f4ebd3" stroke="#b7791f"/>
+    <text x="100" y="22" text-anchor="middle" font-size="13" font-weight="700">ref text (phonemes)</text>
+    <text x="100" y="40" text-anchor="middle" font-size="11" fill="#6b665c">+ BERT proj (∑ along dim)</text>
+
+    <rect x="210" y="0" width="200" height="50" rx="4" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="310" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">ref semantic tokens</text>
+    <text x="310" y="40" text-anchor="middle" font-size="11" fill="#6b665c">from cnhubert+RVQ on ref wav</text>
+
+    <rect x="420" y="0" width="200" height="50" rx="4" fill="#f4ebd3" stroke="#b7791f"/>
+    <text x="520" y="22" text-anchor="middle" font-size="13" font-weight="700">target text (phonemes)</text>
+    <text x="520" y="40" text-anchor="middle" font-size="11" fill="#6b665c">+ BERT proj</text>
+
+    <rect x="630" y="0" width="220" height="50" rx="4" fill="#e3eef9" stroke="#2b6cb0" stroke-dasharray="4 4"/>
+    <text x="740" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">target semantic tokens</text>
+    <text x="740" y="40" text-anchor="middle" font-size="11" fill="#6b665c">(to be predicted, one by one)</text>
+
+    <text x="100" y="100" text-anchor="middle" font-size="12" fill="#6b665c">CONTEXT (fixed)</text>
+    <text x="310" y="100" text-anchor="middle" font-size="12" fill="#6b665c">PROMPT (fixed)</text>
+    <text x="520" y="100" text-anchor="middle" font-size="12" fill="#6b665c">QUERY (fixed)</text>
+    <text x="740" y="100" text-anchor="middle" font-size="12" fill="#2b6cb0" font-weight="700">GENERATE</text>
+
+    <text x="0" y="135" font-size="12" fill="#1d1c19">
+      Loss at training time = cross-entropy on the GENERATE region only.
+    </text>
+    <text x="0" y="155" font-size="12" fill="#1d1c19">
+      At inference, the model samples one token at a time, appending it back into the sequence (KV-cache).
+    </text>
+    <text x="0" y="175" font-size="11" fill="#6b665c">
+      The reference clip "teaches" the model the speaker voice, prosody, and (importantly) the language of the target.
+    </text>
+  </g>
+</svg>
+<figcaption>圖 3.1 — S1 輸入序列佈局。reference text 與 reference semantic tokens 充當 few-shot prompt。模型只需要學<em>接續（continuation）</em>，不需要學 zero-shot 語音複製。</figcaption>
+</figure>
+
+<p>具體上，embedding 的相加在 <code>make_input_data()</code>（<span class="cite">AR/models/t2s_model.py:355-358</span>）裡完成：</p>
+
+<pre><code><span class="k">def</span> <span class="f">make_input_data</span>(self, x, x_lens, y, y_lens, bert_feature):
+    x = self.ar_text_embedding(x)
+    x = x + self.bert_proj(bert_feature.transpose(<span class="n">1</span>, <span class="n">2</span>))   <span class="c"># BERT 1024-d → 512-d</span>
+    x = self.ar_text_position(x)
+    <span class="c"># ... concatenate with audio-side embedding ...</span>
+</code></pre>
+
+<p>這個 BERT projection 是單一個 <code>nn.Linear(1024, 512)</code>，把 Chinese-BERT 的上下文 embedding 映射到 S1 的隱藏空間。文字符記 embedding 跟 BERT projection 是相加在一起的 — 兩者都貢獻韻律 / 語意訊號。</p>
+
+<h3>訓練目標</h3>
+
+<p>S1 用 next-token cross-entropy 訓練，只算在預測語意符記區段上的損失：</p>
+
+<p class="eq">𝓛<sub>S1</sub> = ∑<sub>t</sub> CE( ar_predict_layer(h<sub>t</sub>), y<sub>t+1</sub> )</p>
+
+<p>來自 <span class="cite">AR/models/t2s_model.py:440</span>：</p>
+
+<pre><code>loss_1 = F.cross_entropy(logits.permute(<span class="n">0</span>, <span class="n">2</span>, <span class="n">1</span>), targets, reduction=<span class="s">"sum"</span>)
+acc    = self.ar_accuracy_metric(logits.permute(<span class="n">0</span>, <span class="n">2</span>, <span class="n">1</span>).detach(), targets).item()
+</code></pre>
+
+<p>還有一個 DPO loss 項（<span class="cite">AR/models/t2s_model.py:425-447</span>）用於偏好優化風格的微調，但在使用者的台語微調中，這一項基本上接近零 — 主要由標準 CE loss 主導。</p>
+
+<h3>推理：top-k 取樣、一次一個符記</h3>
+
+<p>S1 的推理是一個尋常的自迴歸取樣迴圈。來自 <span class="cite">AR/models/t2s_model.py:512-575</span>：</p>
+
+<pre><code><span class="k">def</span> <span class="f">infer</span>(self, x, x_lens, prompts, bert_feature,
+          top_k: <span class="k">int</span> = -<span class="n">100</span>, early_stop_num: <span class="k">int</span> = -<span class="n">1</span>,
+          temperature: <span class="k">float</span> = <span class="n">1.0</span>):
+    x = self.ar_text_embedding(x)
+    x = x + self.bert_proj(bert_feature.transpose(<span class="n">1</span>, <span class="n">2</span>))
+    x = self.ar_text_position(x)
+    y = prompts
+    <span class="k">for</span> _ <span class="k">in</span> tqdm(<span class="f">range</span>(<span class="n">1500</span>)):
+        y_emb = self.ar_audio_embedding(y)
+        y_pos = self.ar_audio_position(y_emb)
+        xy_pos = torch.concat([x, y_pos], dim=<span class="n">1</span>)
+        <span class="c"># causal mask, then forward through TransformerEncoder</span>
+        xy_dec, _ = self.h((xy_pos, <span class="k">None</span>), mask=xy_attn_mask)
+        logits = self.ar_predict_layer(xy_dec[:, -<span class="n">1</span>])
+        samples = topk_sampling(logits, top_k=top_k, top_p=<span class="n">1.0</span>, temperature=temperature)
+        <span class="k">if</span> samples[<span class="n">0</span>, <span class="n">0</span>] == self.EOS: <span class="k">break</span>
+        y = torch.concat([y, samples], dim=<span class="n">1</span>)
+    <span class="k">return</span> y
+</code></pre>
+
+<p>預設 top-k 是 5（<span class="cite">configs/s1longer.yaml — inference.top_k: 5</span>）。top-p 是 1.0（等於關閉）。溫度預設 1.0。最大長度寫死在 1500 個符記（≈ 60 秒音訊）。取樣會在 EOS 或長度上限其中之一時停止。</p>
+
+<div class="callout">
+<h4>為什麼用 ARPA 風格音素，而不是原始字元</h4>
+<p>每一個華語字元都會先被轉成它的<em>拼音聲母 + 韻母 + 聲調</em>，才送進 S1。標準 zh-only 設定的詞彙表是 732 個符記，定義在 <span class="cite">text/symbols2.py</span>。這個分解的設計很重要：（a）讓模型對 OOV 字元有 robustness；（b）讓三語擴充可以<em>在不重編號既有 zh 列的前提下</em>，把 301 個 TW 專屬音素 token 接在後面。第 5 節提到的「embedding transplant」整個 trick，都仰賴這個設計決定。<span class="cite">text/symbols2_tw.py:1-20</span></p>
+</div>
+
+<h3>S1 到底在建模什麼</h3>
+
+<p>把 S1 想成<em>「一個用 (音素, 語意符記) 對訓練的小型 GPT」</em>。訓練時看的是對齊好的文字 + 音訊。推理時拿到新的文字，被要求生成合理的語意符記。訓練語料是大型多語的（上游 <code>s1v3.ckpt</code> 是用華語、日語、英語、粵語、韓語從零訓練），所以模型已經學到很強的 prior：（i）哪些音素序列合理地接哪些語意 pattern；（ii）自然語音的時序長什麼樣；（iii）韻律（問句、陳述、感嘆）怎麼被編碼進符記選擇裡。</p>
+
+<p>對台語來說，使用者在這個模型上用 ~16 小時的 POJ-標註音訊微調。微調後，模型學會把 301 個新的台語音素 token 映射到台語風格的語意符記序列；同時（大致上）保留了華語、（部分地）保留了英語。第 7 節「台語特化」會展開講前綴擴充式 vocab 設計如何讓這件事乾淨地成立。</p>
+
+<div class="callout insight">
+<h4>範例追蹤 — 對 "Lí hó."（2 音節，約 1 秒音訊）做 S1 前向</h4>
+
+<p><strong>步驟 A。</strong>g2p 把兩個 POJ 音節拆成 6 個文字符記（每音節 = 聲母? + final + 聲調；這裡兩個音節都有聲母）：</p>
+
+<pre><code>"Lí hó."
+  → "Lí" (T2)  +  "hó" (T2)
+  → [tw_l, tw_i, tw_T2,  tw_h, tw_o, tw_T2]
+  → [855, 920, 1021,     873, 941, 1021]    <span class="c"># IDs from symbols2_tw</span>
+</code></pre>
+
+<p><strong>步驟 B。</strong>參考音檔（<code>001.wav</code> 的 8 秒）只在離線階段做一次預處理，之後每次推理都重複使用：</p>
+
+<pre><code>ref_text_ids     :  shape (1, 38)         <span class="c"># 參考內容的 38 個音素 ID</span>
+ref_semantic_ids :  shape (1, 200)        <span class="c"># 200 個 RVQ 碼（8 s × 25 Hz）</span>
+ref_bert         :  shape (1, 38, 1024)   <span class="c"># Chinese-BERT 上下文特徵</span>
+</code></pre>
+
+<p><strong>步驟 C。</strong>在文字端把 ref 與 target 串起來並做 embedding：</p>
+
+<pre><code>x_text_ids  = cat([ref_text_ids, target_text_ids])    <span class="c"># shape (1, 44)</span>
+x_text      = ar_text_embedding(x_text_ids)           <span class="c"># (1, 44, 512)</span>
+x_text     += bert_proj(bert_feature.transpose(1,2))  <span class="c"># 1024-d BERT → 512-d 加進去</span>
+x_text      = ar_text_position(x_text)                <span class="c"># sinusoidal 位置編碼</span>
+</code></pre>
+
+<p><strong>步驟 D。</strong>用 <code>top_k=5</code> 自迴歸取樣。每一步跑一次 transformer，取最後位置的 logits、取樣一個符記、append、重複：</p>
+
+<pre><code>step  1:  top-5 candidates → [372, 812,   5, 147, 991]   sampled → 372
+step  2:  top-5 candidates → [812, 372,   5, 991,  60]   sampled → 812
+step  3:  top-5 candidates → [812, 991,   5, 372,  60]   sampled → 812
+   ...
+step 25:  top-5 candidates → [432, 1024, 991, ...]       sampled → 432
+step 26:  top-5 candidates → [1024, 432, ...]            sampled → 1024 (EOS) → break
+</code></pre>
+
+<p>這個 ~1 秒的語句以 25 Hz 跑出 ~26 個語意符記。注意第 2、3 步相鄰兩幀都是 <code>812</code> — 模型停在一個穩定的母音碼本項目上，這是長母音持續部分非常常見的 pattern。Apple Silicon 上的耗時：這個兩音節範例大約 ~600 ms。S1 主導每個符記的成本；接下來的 S2 會在 100 ms 內把這 26 個整數轉成 ~32000 個音訊取樣點。</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s4">
+<h2><span class="num">4.</span> S2 — SoVITS 波形生成器</h2>
+<p class="sub">VITS 派生的非自迴歸聲碼器，帶 GAN 判別器、residual VQ、normalizing flow，以及說話者參考編碼器。</p>
+
+<p>S2 比 S1 更大、架構也更複雜。它承襲自 VITS 體系（Kim &amp; Kim 2021）：一個 posterior + prior + flow + decoder 的設計，訓練時用聯合重建 + 對抗（adversarial）目標。GPT-SoVITS 在這之上加進去的東西是：（a）由 cnhubert 提供的語意符記輸入（取代純文字輸入）；（b）融合文字與 SSL 表徵的 MRTE 模組；（c）在 v2Pro 中，額外的 <code>sv_emb</code> 20480 維說話者向量分支。</p>
+
+<p>最頂層的類別是 <code>SynthesizerTrn</code>，在 <span class="cite">module/models.py:833</span>。它的元件是：</p>
+
+<figure>
+<svg viewBox="0 0 900 460" xmlns="http://www.w3.org/2000/svg" aria-label="S2 architecture block diagram">
+  <defs>
+    <marker id="ar3" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#c05621"/>
+    </marker>
+    <marker id="ar4" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#6b665c"/>
+    </marker>
+  </defs>
+  <!-- TextEncoder enc_p -->
+  <rect x="20" y="30" width="200" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="120" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">TextEncoder (enc_p)</text>
+  <text x="120" y="70" text-anchor="middle" font-size="11" fill="#5a2d10">semantic tokens + phoneme IDs</text>
+  <text x="120" y="84" text-anchor="middle" font-size="11" fill="#5a2d10">→ prior latent (m_p, logs_p)</text>
+  <text x="120" y="100" text-anchor="middle" font-size="10" fill="#6b665c">L157 — Encoder(ssl) + MRTE</text>
+
+  <!-- Posterior enc_q -->
+  <rect x="20" y="140" width="200" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="120" y="162" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">PosteriorEncoder (enc_q)</text>
+  <text x="120" y="180" text-anchor="middle" font-size="11" fill="#5a2d10">linear spectrogram of target</text>
+  <text x="120" y="194" text-anchor="middle" font-size="11" fill="#5a2d10">→ posterior z, (m_q, logs_q)</text>
+  <text x="120" y="210" text-anchor="middle" font-size="10" fill="#6b665c">L335 — WN conv stack</text>
+
+  <!-- Flow -->
+  <rect x="270" y="30" width="170" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="355" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">Flow (Glow-style)</text>
+  <text x="355" y="70" text-anchor="middle" font-size="11" fill="#5a2d10">invertible coupling, 4 blocks</text>
+  <text x="355" y="84" text-anchor="middle" font-size="11" fill="#5a2d10">z ↔ z_p, conditioned on g_e</text>
+  <text x="355" y="100" text-anchor="middle" font-size="10" fill="#6b665c">L290 — ResidualCouplingBlock</text>
+
+  <!-- Decoder / Generator -->
+  <rect x="270" y="140" width="170" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="355" y="162" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">Generator (dec)</text>
+  <text x="355" y="180" text-anchor="middle" font-size="11" fill="#5a2d10">HiFi-GAN style decoder</text>
+  <text x="355" y="194" text-anchor="middle" font-size="11" fill="#5a2d10">z + g_e → 32 kHz wav</text>
+  <text x="355" y="210" text-anchor="middle" font-size="10" fill="#6b665c">L444 — upsample×{10,8,2,2,2}</text>
+
+  <!-- ReferenceEncoder -->
+  <rect x="490" y="30" width="200" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="590" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">ReferenceEncoder</text>
+  <text x="590" y="70" text-anchor="middle" font-size="11" fill="#5a2d10">mel of ref clip → 6×Conv2d + GRU</text>
+  <text x="590" y="84" text-anchor="middle" font-size="11" fill="#5a2d10">→ speaker embedding g_e (1024-d)</text>
+  <text x="590" y="100" text-anchor="middle" font-size="10" fill="#6b665c">L658 (MelStyleEncoder, gin=1024)</text>
+
+  <!-- sv_emb v2Pro -->
+  <rect x="490" y="140" width="200" height="80" rx="6" fill="#fff3e0" stroke="#c05621" stroke-dasharray="4 3"/>
+  <text x="590" y="162" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">sv_emb (v2Pro only)</text>
+  <text x="590" y="180" text-anchor="middle" font-size="11" fill="#5a2d10">eres2net speaker vector 20480-d</text>
+  <text x="590" y="194" text-anchor="middle" font-size="11" fill="#5a2d10">→ Linear → add to g_e, PReLU</text>
+  <text x="590" y="210" text-anchor="middle" font-size="10" fill="#6b665c">L930-934 — sv_emb / prelu / ge_to512</text>
+
+  <!-- Quantizer -->
+  <rect x="20" y="250" width="200" height="70" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="120" y="272" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">RVQ (frozen, shared w/ S1)</text>
+  <text x="120" y="290" text-anchor="middle" font-size="11" fill="#1a3a52">cnhubert → 768-d → quantize</text>
+  <text x="120" y="304" text-anchor="middle" font-size="11" fill="#1a3a52">n_q=1, bins=1024</text>
+  <text x="120" y="316" text-anchor="middle" font-size="10" fill="#6b665c">L929 — n_q=1, bins=1024</text>
+
+  <!-- Discriminator -->
+  <rect x="270" y="250" width="420" height="70" rx="6" fill="#fbe7e6" stroke="#9b2c2c"/>
+  <text x="480" y="272" text-anchor="middle" font-size="13" font-weight="700" fill="#9b2c2c">MultiPeriodDiscriminator</text>
+  <text x="480" y="290" text-anchor="middle" font-size="11" fill="#5a1a18">DiscriminatorS + DiscriminatorP at periods {2,3,5,7,11,17,23} (v2Pro)</text>
+  <text x="480" y="306" text-anchor="middle" font-size="11" fill="#5a1a18">used only at training time — adversarial signal on the waveform</text>
+  <text x="480" y="318" text-anchor="middle" font-size="10" fill="#6b665c">L630, L518, L597</text>
+
+  <!-- losses block -->
+  <rect x="20" y="350" width="670" height="90" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="355" y="372" text-anchor="middle" font-size="13" font-weight="700">Training losses (module/losses.py)</text>
+  <text x="40" y="395" font-size="12">• <tspan font-weight="700">L1 mel</tspan> reconstruction (weighted c_mel = 45)</text>
+  <text x="40" y="415" font-size="12">• <tspan font-weight="700">KL</tspan> between posterior z_p and prior (m_p, logs_p), masked (c_kl = 1.0)</text>
+  <text x="40" y="435" font-size="12">• <tspan font-weight="700">GAN</tspan> (LSGAN-style: (D(real)−1)² + D(fake)²) + <tspan font-weight="700">feature-matching</tspan></text>
+
+  <!-- arrows -->
+  <line x1="220" y1="60" x2="270" y2="60" stroke="#c05621" stroke-width="2" marker-end="url(#ar3)"/>
+  <line x1="220" y1="180" x2="270" y2="180" stroke="#c05621" stroke-width="2" marker-end="url(#ar3)"/>
+  <line x1="440" y1="180" x2="440" y2="320" stroke="#c05621" stroke-width="1.5" marker-end="url(#ar3)" stroke-dasharray="3 3"/>
+  <line x1="590" y1="110" x2="590" y2="140" stroke="#6b665c" stroke-width="1.5" marker-end="url(#ar4)"/>
+  <line x1="490" y1="180" x2="440" y2="180" stroke="#6b665c" stroke-width="1.5" marker-end="url(#ar4)" stroke-dasharray="3 3"/>
+  <line x1="490" y1="70" x2="440" y2="70" stroke="#6b665c" stroke-width="1.5" marker-end="url(#ar4)" stroke-dasharray="3 3"/>
+  <line x1="220" y1="285" x2="120" y2="110" stroke="#2b6cb0" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ar3)"/>
+</svg>
+<figcaption>圖 4.1 — S2（SoVITS v2Pro）元件示意。實線箭頭 = 訓練時的資料流；虛線 = 條件輸入。完整 forward 簽章在 <span class="cite">module/models.py:937</span>。</figcaption>
+</figure>
+
+<h3>元件，一個一個看</h3>
+
+<h4>4.1 — Posterior encoder（僅訓練時使用）</h4>
+
+<p>Posterior encoder <code>PosteriorEncoder</code> 接受<em>目標</em>波形的 linear-spectrogram，輸出一個潛在向量 <code>z</code>，伴隨平均 <code>m_q</code> 與 log-std <code>logs_q</code>。這是模型要往上靠的「ground truth posterior」。<span class="cite">module/models.py:335</span></p>
+
+<p>架構：一疊 WaveNet 式的 dilated 1-D 卷積（<code>WN</code>），以說話者 embedding <code>g_e</code> 為條件。只在訓練時使用 — 推理時我們沒有目標頻譜，所以是從 prior 取樣。</p>
+
+<h4>4.2 — Reference encoder（「語音複製」路徑）</h4>
+
+<p>這個元件就是讓 GPT-SoVITS 成為 few-shot 語音複製系統的關鍵。<code>ReferenceEncoder</code>（<span class="cite">module/models.py:658</span>）吃 3–10 秒參考音檔的 mel-spectrogram，輸出一個 1024 維說話者 embedding <code>g_e</code>。六層卷積（通道 32→32→64→64→128→128，兩軸 stride 2）把 mel 下採樣，接一個單向 GRU 對時間軸做總結成單一向量，再經一個 linear projection 投到 <code>gin_channels=1024</code>。</p>
+
+<p>在 v2Pro 中這個元件被升級了：一個外部的 eres2net speaker-verification 模型產生 20480 維的說話者向量（<code>sv_emb</code>），經 linear projection 到 <code>gin_channels</code> 後加到 <code>g_e</code>，再通過一個 PReLU。<span class="cite">module/models.py:930-934</span></p>
+
+<pre><code><span class="c"># module/models.py L930-934 (v2Pro branch)</span>
+<span class="k">if</span> self.is_v2pro:
+    self.sv_emb   = nn.Linear(<span class="n">20480</span>, gin_channels)
+    self.ge_to512 = nn.Linear(gin_channels, <span class="n">512</span>)
+    self.prelu    = nn.PReLU(num_parameters=gin_channels)
+</code></pre>
+
+<p>合成後的 <code>g_e</code> 會作為下游所有元件的條件：flow、generator、TextEncoder 的 MRTE block。這就是說話者身分、音色，以及（同樣重要的）麥克風 / 房間聲學特性，會洩漏到合成波形裡的地方。<strong>選錯參考音檔，就算模型權重完美，聽起來也會不對。</strong></p>
+
+<h4>4.3 — TextEncoder + MRTE（prior）</h4>
+
+<p><code>TextEncoder</code>（<span class="cite">module/models.py:157</span>）比它的名字看起來更複雜。它<em>同時</em>接收語意符記序列<em>和</em>音素 ID 序列（與 S1 看到的同一組音素），把兩者各自 embed，分別跑過 transformer encoder，最後用 <strong>MRTE</strong> 模組融合 — MRTE 是一個「Multi-Reference Timbre Encoder」式的 attention layer，會以說話者 embedding <code>g_e</code> 對文字特徵做交叉條件。</p>
+
+<p>輸出是潛在向量 <code>z</code> 上的 Gaussian prior 參數 <code>(m_p, logs_p)</code>。訓練時 KL loss 會把 prior 往 posterior 拉（下面 4.6 節）；推理時我們從這個 prior 取樣。</p>
+
+<p>這邊文字端的 embedding 表大小跟 S1 是<em>同一個詞彙表</em> — TW 設定下是 1033 列。<span class="cite">module/models.py:200-204 — symbols = symbols_v2_tw.symbols</span></p>
+
+<h4>4.4 — Flow（Glow 風格可逆 coupling）</h4>
+
+<p><code>ResidualCouplingBlock</code>（<span class="cite">module/models.py:290</span>）是一疊四層可逆 coupling layer。它把 posterior <code>z</code> 映射到一個轉換過後的 <code>z_p</code>，住在與 prior 同一個空間。可逆性意味著推理時可以用同一個模組把 prior 樣本反映射回 <code>z</code> — 一樣的權重，只是方向反過來。</p>
+
+<p>這是經典的 VITS 招式：在一個學到的可逆空間中對齊 prior 與 posterior，比直接在原始潛在空間對齊穩定得多。</p>
+
+<h4>4.5 — Generator（HiFi-GAN 式 decoder）</h4>
+
+<p><code>Generator</code>（<span class="cite">module/models.py:444</span>）就是真正輸出波形的那一塊。從一個 hop 速率（≈ 50 Hz）下的 192 維潛在向量 <code>z</code>，經過 5 個 transposed-conv block 上採樣，stride 分別是 {10, 8, 2, 2, 2} = 共 640× — 把 50 Hz 的潛在向量轉成 32000 Hz 的波形。中間夾著 dilation rate {1, 3, 5} 的 residual block。</p>
+
+<p>結構上就是 HiFi-GAN decoder（Kong et al. 2020），針對這個 codebase 採用的 hop_length=640、sampling_rate=32000 調過。<span class="cite">configs/s2v2Pro.json — hop_length: 640, sampling_rate: 32000</span></p>
+
+<h4>4.6 — Discriminator（對抗式訓練訊號）</h4>
+
+<p>S2 是一個 GAN。判別器是 <code>MultiPeriodDiscriminator</code>（<span class="cite">module/models.py:630</span>），裡面包含一個 multi-scale 的 <code>DiscriminatorS</code>（<span class="cite">L597</span>），加上一個 <code>DiscriminatorP</code> 子判別器清單（<span class="cite">L518</span>），週期是 {2, 3, 5, 7, 11, 17, 23}（v2Pro 的擴充集；標準 v2 是 {2, 3, 5, 7, 11}）。</p>
+
+<p>每個 period-discriminator 把波形依不同質數 stride reshape 成 2-D 網格，再套 5 層卷積。直覺：不同質數 stride 上的週期性結構，能抓到 LSGAN 回歸 loss 漏掉的不同諧波 pattern。</p>
+
+<h4>4.7 — 訓練 loss</h4>
+
+<p>訓練時四個 loss 相加（<span class="cite">module/losses.py</span>）：</p>
+
+<pre><code><span class="c"># module/losses.py — LSGAN-style</span>
+<span class="k">def</span> <span class="f">discriminator_loss</span>(disc_real_outputs, disc_generated_outputs):
+    r_loss = torch.mean((<span class="n">1</span> - dr) ** <span class="n">2</span>)
+    g_loss = torch.mean(dg ** <span class="n">2</span>)
+    <span class="c"># total = sum over all sub-discriminators (multi-period + multi-scale)</span>
+
+<span class="k">def</span> <span class="f">generator_loss</span>(disc_outputs):
+    l = torch.mean((<span class="n">1</span> - dg) ** <span class="n">2</span>)
+
+<span class="k">def</span> <span class="f">kl_loss</span>(z_p, logs_q, m_p, logs_p, z_mask):
+    kl  = logs_p - logs_q - <span class="n">0.5</span>
+    kl += <span class="n">0.5</span> * ((z_p - m_p) ** <span class="n">2</span>) * torch.exp(-<span class="n">2.0</span> * logs_p)
+    <span class="k">return</span> torch.sum(kl * z_mask) / torch.sum(z_mask)
+</code></pre>
+
+<p>合成訓練目標是：</p>
+
+<p class="eq">𝓛<sub>S2</sub> = c_mel · L1(mel(ŷ), mel(y)) + c_kl · KL(z_p ‖ prior) + 𝓛<sub>GAN</sub> + 𝓛<sub>FM</sub></p>
+
+<p>權重是 <code>c_mel = 45, c_kl = 1.0</code>（<span class="cite">configs/s2v2Pro.json</span>）。mel L1 項承擔最主要的訊號 — 它在說「生成出來的波形要聽起來像目標」。GAN 項負責清理 mel L1 低估的高頻細節。KL 項讓 prior 跟 posterior 保持對齊，使推理取樣維持在分佈內。feature matching（<span class="cite">module/losses.py:6</span>）在判別器中間活化值上加一個 L1 penalty — 經驗上是個強的穩定器。</p>
+
+<div class="callout bug">
+<h4>KL 在 MPS 上的 backward bug（以及 <code>.contiguous()</code> 補丁）</h4>
+<p>在 Apple Silicon（MPS）上，<code>loss_kl.backward()</code> 會丟出一個很神秘的 "view size is not compatible" 錯誤，發生在某個內部 op。原因：上游的 <code>torch.split()</code> 之類的操作有可能產生非 contiguous 的張量，而 MPS 的 backward 圖會誤處理。修正在 <span class="cite">module/losses.py:50-56</span>：對 <code>kl_loss()</code> 的每一個輸入強制 <code>.contiguous().float()</code>。沒有這個修正之前，使用者的 TW r5 訓練每次都會在幾百個 step 內崩掉。先前的繞道方案是把 <code>c_kl=0</code> 整個關掉 — 結果在 r5 e17 出現一種安靜的、word-level 漂移（模型不會大聲崩掉，只是會掉特定的詞）。目前的修正是 contiguity 補丁，不是關掉 KL。</p>
+</div>
+
+<h3>為什麼要 GAN？</h3>
+
+<p>如果 mel 域的 L1 項已經在說「讓頻譜匹配」，為什麼還要再加 GAN？因為 L1 在 mel 域對高頻細節是低估的 — formants、sibilance、清晰 <code>/s/</code> 跟悶住的 <code>/s/</code> 的差別。純 L1 回歸器產生的音訊會有可聽得出來的平滑感（經典的「AI 嗓音」聽感）。LSGAN 配上 multi-period 子判別器，會把高頻內容推向真實分佈。feature matching 則給梯度一個穩定的家。</p>
+
+<p>合起來看，S2 v2Pro 產出的 32 kHz 波形夠乾淨，乾淨到 — 根據使用者六個月的評估 — <strong>S2 品質基本上不再是低資源台語的瓶頸</strong>。瓶頸在上游（S1 選錯聲調）或者更上游（訓練資料的標註 / 音訊不一致）。</p>
+</section>
+
+<hr class="section">
+
+<section id="s5">
+<h2><span class="num">5.</span> 訓練流程</h2>
+<p class="sub">S1 和 S2 實際上是怎麼被微調出台語版本的 — 附上兩個各自吃掉好幾週的 bug case study。</p>
+
+<p>訓練分成兩個獨立的 run，使用兩個不同的目標函數、兩個不同的 optimizer 狀態。順序很重要，因為 S1 的輸出（語意符記）就是 S2 的輸入。</p>
+
+<h3>階段 1 — 在多語語料上預訓練 S1</h3>
+
+<p>上游的 <code>s1v3.ckpt</code> base 是從零開始，在 AISHELL-3 + Common Voice + AISHELL-1 加各種日語 / 粵語 / 韓語資料集上訓練的，詞彙是 732 個符記的 <code>symbols2.symbols</code>。這是你跑 <code>download_pretrained.sh</code> 拿到的東西。<span class="cite">download_pretrained.sh</span></p>
+
+<p>台語專案中，使用者<em>沒有</em>重新訓練這個 base — 在現成的多語 S1 上微調便宜得多，而且免費保留多語能力。微調腳本是 <code>s1_train_mps_arpa_freeze.py</code>（或舊版的 <code>s1_train.py</code>），透過 <code>tw_train/</code> 下的 shell wrapper 啟動。<span class="cite">~/tts/GPT-SoVITS/s1_train_mps_arpa_freeze.py</span></p>
+
+<h3>階段 2 — 預訓練 S2，含判別器</h3>
+
+<p>S2 預訓練（上游 <code>s2Gv2Pro.pth</code>）是在類似的混合語料上跑，但用 GAN 目標。generator + discriminator + posterior + flow 聯合訓練。這個也是<em>下載</em>而不是重新訓練；台語專案是從這個 base 微調。</p>
+
+<h3>階段 3 — 台語微調</h3>
+
+<p>使用者的台語微調語料，如 <a href="../../blog/TW_TTS_journey.zh-tw.md">TW_TTS_journey.zh-tw.md</a> 所記錄：</p>
+
+<ul>
+  <li><strong>300 個 user wav</strong> — 使用者依試算表行讀出的 POJ，共 ~25 分鐘。標準化到 −23 LUFS。</li>
+  <li><strong>15,704 個教育部例句</strong> — 來自台灣的<em>台灣台語常用詞辭典</em> — 多說話者、轉寫乾淨。</li>
+  <li>合計 ≈ 16 小時的台語音訊。</li>
+</ul>
+
+<p>微調時，S1 解凍整個模型（小到在筆電上可行），訓練約 10–15 個 epoch。S2 從 <code>s2Gv2Pro.pth</code> 微調，整個 SynthesizerTrn 解凍、MultiPeriodDiscriminator 重新初始化、RVQ 凍結（<code>freeze_quantizer=True</code>）。典型的 run：15–20 個 epoch、batch size 32（在單顆 Apple Silicon GPU 上，套了幾個 MPS 補丁之後）。</p>
+
+<figure>
+<svg viewBox="0 0 900 460" xmlns="http://www.w3.org/2000/svg" aria-label="Training pipeline">
+  <defs>
+    <marker id="art" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <text x="20" y="22" font-size="14" font-weight="700">Training pipeline (TW r4 / arm_A trilingual)</text>
+
+  <!-- upstream bases -->
+  <rect x="20" y="40" width="200" height="60" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="120" y="62" text-anchor="middle" font-size="13" font-weight="700">upstream s1v3.ckpt</text>
+  <text x="120" y="80" text-anchor="middle" font-size="11" fill="#6b665c">trained on zh+ja+en+yue+ko</text>
+
+  <rect x="260" y="40" width="200" height="60" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="360" y="62" text-anchor="middle" font-size="13" font-weight="700">upstream s2Gv2Pro.pth</text>
+  <text x="360" y="80" text-anchor="middle" font-size="11" fill="#6b665c">multilingual SoVITS v2Pro</text>
+
+  <!-- vocab extension -->
+  <rect x="500" y="40" width="370" height="60" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="685" y="58" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">vocab extension</text>
+  <text x="685" y="74" text-anchor="middle" font-size="11" fill="#1a3a52">symbols2.py (732)  →  symbols2_tw.py (732 + 301 = 1033)</text>
+  <text x="685" y="90" text-anchor="middle" font-size="10" fill="#6b665c">strict prefix extension — first 732 rows byte-identical</text>
+
+  <!-- training arrows -->
+  <line x1="120" y1="100" x2="120" y2="140" stroke="#2f855a" stroke-width="2" marker-end="url(#art)"/>
+  <line x1="360" y1="100" x2="360" y2="140" stroke="#2f855a" stroke-width="2" marker-end="url(#art)"/>
+
+  <!-- fine-tune boxes -->
+  <rect x="20" y="150" width="200" height="100" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="120" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">S1 fine-tune</text>
+  <text x="120" y="190" text-anchor="middle" font-size="11" fill="#1a3a52">~10–15 epochs</text>
+  <text x="120" y="206" text-anchor="middle" font-size="11" fill="#1a3a52">corpus: 300 user + 15.7k MoE</text>
+  <text x="120" y="222" text-anchor="middle" font-size="11" fill="#1a3a52">all params unfrozen</text>
+  <text x="120" y="238" text-anchor="middle" font-size="11" fill="#1a3a52">CE on next semantic token</text>
+
+  <rect x="260" y="150" width="200" height="100" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="360" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">S2 fine-tune</text>
+  <text x="360" y="190" text-anchor="middle" font-size="11" fill="#5a2d10">15–20 epochs (r4)</text>
+  <text x="360" y="206" text-anchor="middle" font-size="11" fill="#5a2d10">all SynthesizerTrn unfrozen</text>
+  <text x="360" y="222" text-anchor="middle" font-size="11" fill="#5a2d10">RVQ frozen (freeze_quantizer=True)</text>
+  <text x="360" y="238" text-anchor="middle" font-size="11" fill="#5a2d10">L1 mel + KL + GAN + FM</text>
+
+  <!-- LR bug -->
+  <rect x="500" y="150" width="370" height="100" rx="6" fill="#fbe7e6" stroke="#9b2c2c"/>
+  <text x="685" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#9b2c2c">⚠ case study: hard-coded LR bug</text>
+  <text x="685" y="190" text-anchor="middle" font-size="11" fill="#5a1a18">AR/modules/lr_schedulers.py L66 (pre-fix):</text>
+  <text x="685" y="208" text-anchor="middle" font-size="11" font-family="SF Mono, monospace" fill="#5a1a18">self.lr = lr = self.end_lr = 0.002</text>
+  <text x="685" y="226" text-anchor="middle" font-size="11" fill="#5a1a18">→ overrode every yaml-specified LR for every S1 run</text>
+  <text x="685" y="242" text-anchor="middle" font-size="11" fill="#5a1a18">fixed in commit d9ae371, post-fix line 66 deleted</text>
+
+  <!-- embedding transplant -->
+  <rect x="20" y="280" width="850" height="140" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="445" y="302" text-anchor="middle" font-size="14" font-weight="700" fill="#2f855a">embedding transplant — the trick that made trilingual possible</text>
+
+  <text x="40" y="328" font-size="12">After arm_A e15 S1 fine-tune, Mandarin output had been degraded (TW training pulled rows 0..731 away from base).</text>
+  <text x="40" y="346" font-size="12">Because symbols2_tw is a strict prefix extension of symbols2, rows 0..731 in the TW ckpt are 1:1 with the Mandarin base ckpt.</text>
+  <text x="40" y="364" font-size="12">Solution (~/tts/_s1_trilingual/transplant.py): copy rows 0..731 from pristine s1v3 back into arm_A_e15.ckpt; leave rows 732..1032 alone.</text>
+
+  <text x="40" y="394" font-size="11" font-family="SF Mono, monospace" fill="#5a2d10">
+    for tensor in {text_embedding, output projection, ...}:
+  </text>
+  <text x="40" y="410" font-size="11" font-family="SF Mono, monospace" fill="#5a2d10">
+    &nbsp;&nbsp;tw_s1.state[tensor][:732] = base_s1.state[tensor][:732]
+  </text>
+</svg>
+<figcaption>圖 5.1 — 訓練流程，加上兩個真正影響結果的 case study：寫死的 LR scheduler bug（紅色，右上）以及 embedding transplant（綠色，下方）。</figcaption>
+</figure>
+
+<h3>案例研究 1 — 寫死的 LR scheduler bug</h3>
+
+<p>S1 微調工作進行到一半的時候，使用者在 <span class="cite">AR/modules/lr_schedulers.py</span> 看到一個令人不安的東西。修正前的 <code>step()</code> 函式長這樣（從 <code>.bak.before-sched-fix</code> 備份重建出來的）：</p>
+
+<pre><code><span class="k">def</span> <span class="f">step</span>(self):
+    <span class="c"># ... warmup / cosine / linear logic computes the right `lr` ...</span>
+    coeff = <span class="n">0.5</span> * (<span class="n">1.0</span> + math.cos(math.pi * decay_ratio))
+    lr = self.end_lr + coeff * (self.peak_lr - self.end_lr)
+    self.lr = lr = self.end_lr = <span class="n">0.002</span>     <span class="c"># &lt;-- DELETED in d9ae371</span>
+    self.set_lr(lr)
+    self.lr = lr
+    self._current_step += <span class="n">1</span>
+    <span class="k">return</span> self.lr
+</code></pre>
+
+<p>Bug 在倒數第三行：上面好不容易由 warmup-cosine-decay schedule 算出來的 <code>lr</code> 被直接<em>丟掉</em>，覆寫成字面值 <code>0.002</code>。所以過去兩個月使用者跑過的每一個 S1 微調，實際上都是用常數 LR = 0.002 在訓練，跟 <code>configs/s1longer.yaml</code> 寫了什麼一點關係都沒有。</p>
+
+<p>修正後的程式碼（在 <span class="cite">AR/modules/lr_schedulers.py:66-67</span>）刪掉了那一行，並補上一條歷史註解：</p>
+
+<pre><code><span class="c"># HISTORY: deleted `self.lr = lr = self.end_lr = 0.002` hardcode.</span>
+<span class="c"># The computed `lr` above is now the actual LR sent to the optimizer.</span>
+self.set_lr(lr)
+self.lr = lr
+</code></pre>
+
+<p>修好 bug 後，使用者跑了一個兩 arm 對照實驗：</p>
+
+<ul>
+  <li><strong>Arm A：</strong>peak 0.001（一半） + cosine decay 到 0.0002，15 個 epoch。</li>
+  <li><strong>Arm B：</strong>peak 0.002（跟原本寫死的一樣） + linear decay 到 0.0005、從第 5 個 epoch 開始衰減，15 個 epoch。</li>
+</ul>
+
+<p>Arm A 的 embedding 漂移小得多（mean displacement 4.45 vs 7.83） — 模型更貼近 base 的聲音。兩個都聽過了。Arm A e15 用耳朵聽是勝者，現在透過 <code>_s1_trilingual/arm_A_e15_trilingual.ckpt</code> ship 到生產。</p>
+
+<div class="callout bug">
+<h4>不要相信上游的訓練腳本</h4>
+<p>這個 codebase 裡有兩個 bug 各吃掉好幾週：（a）這個 LR scheduler 寫死值；（b）<span class="cite">module/losses.py:50-56</span> 處理的 MPS KL-backward view-stride bug。兩個都在安靜地產出錯誤行為 — 不會崩、不會 assert、只是默默訓練出錯誤模型。一個通用教訓是：替你的訓練腳本加上儀表板。記錄真正送進 optimizer 的 LR（而不是你<em>請求</em>的 LR）；逐層記錄梯度範數；印出每一個 loss 項是用哪個 dtype 算出來的。多花一小時做儀表板的成本，遠低於做出一個錯誤微調的成本。</p>
+</div>
+
+<h3>案例研究 2 — embedding transplant</h3>
+
+<p>arm_A e15 跑完後，使用者拿華語輸入聽了一下模型。輸出<em>能辨認</em>為華語，但帶了台語腔 — 訓練過程中，模型把華語音素的 embedding 列（<code>symbols2_tw.py</code> 中的 0..731）<em>朝</em>台語聲學空間拉了過去。能聽、但不能 ship。</p>
+
+<p>修正利用了幾個月前的一個設計決定：<strong><code>symbols2_tw.py</code> 是 <code>symbols2.py</code> 的嚴格前綴擴充</strong>。前 732 列保證是 byte-identical 的。301 個新的 TW 列接在 index 732..1032。<span class="cite">text/symbols2_tw.py:1-20, 815-836</span></p>
+
+<p>所以 embedding transplant 就是一個兩表合併，形式像這樣：</p>
+
+<pre><code><span class="c"># ~/tts/_s1_trilingual/transplant.py — pseudocode</span>
+base_s1 = load(<span class="s">'s1v3.ckpt'</span>)             <span class="c"># 732-vocab, pristine Mandarin</span>
+tw_s1   = load(<span class="s">'arm_A_e15.ckpt'</span>)         <span class="c"># 1033-vocab, TW-trained, ZH degraded</span>
+
+<span class="c"># Copy rows 0..731 from base over the degraded rows in the TW ckpt</span>
+<span class="k">for</span> tensor_name <span class="k">in</span> EMBEDDING_TENSORS:
+    tw_s1.state[tensor_name][:<span class="n">732</span>] = base_s1.state[tensor_name][:<span class="n">732</span>]
+
+save(tw_s1, <span class="s">'arm_A_e15_trilingual.ckpt'</span>)
+</code></pre>
+
+<p>結果：五個 TW canonical-eval 樣本中有四個<em>跟未做 transplant 的 arm_A e15 是 byte-identical 的</em>（TW 列沒動到，所以 TW 輸出沒變）。華語則明顯恢復了。這個檔案就是今天生產用的 S1：<code>~/tts/_s1_trilingual/arm_A_e15_trilingual.ckpt</code>。<span class="cite">_lang_router/router.py:51 — TW_S1</span></p>
+
+<div class="callout insight">
+<h4>為什麼前綴擴充式 vocab 這麼重要</h4>
+<p>Embedding transplant 之所以能成立，是因為 <code>symbols2_tw.py</code> 把新的符號實際上是<em>附加在 <code>symbols2.symbols</code> 的尾端</em>，而不是穿插進去。建構方式在 <span class="cite">text/symbols2_tw.py:822-836</span>：從 <code>text/taiwanese.py</code> import <code>get_taiwanese_symbols()</code>，iterate，append。這意味著 TW S1 的 embedding 表佈局，在 0..731 列上跟華語佈局<em>完全相同</em>，新列只是接在尾巴。如果不這樣設計 — 如果 TW token 跟 ZH token 是穿插在一起的 — 每加一個 TW token 就會把後面每一個 ZH token 的 ID 推一格，prefix-copy 這個 trick 完全沒辦法做。整個台語專案的多語能力，多半都欠這個設計決定。</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s6">
+<h2><span class="num">6.</span> 推理流程</h2>
+<p class="sub">從 shell 輸入 <code>tts "Lí tsia&#803;h-pá--bē?"</code> 到聲音出來，端到端的逐步追蹤。</p>
+
+<p>推理會經過六個邏輯步驟。值得一步一步走過去，因為（a）這會讓架構變得具體；（b）有好幾個「坑」就住在步驟之間的邊界上。</p>
+
+<figure>
+<svg viewBox="0 0 900 460" xmlns="http://www.w3.org/2000/svg" aria-label="Inference pipeline">
+  <defs>
+    <marker id="ari" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <text x="20" y="22" font-size="14" font-weight="700">Inference pipeline — `tts "Lí tsia&#803;h-pá--bē?"`</text>
+
+  <rect x="20" y="40" width="840" height="50" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="40" y="62" font-size="13"><tspan font-weight="700">① CLI parses the request</tspan> — bin/tts → bin/tw_synth.py → _lang_router/router.py</text>
+  <text x="40" y="80" font-size="11" fill="#6b665c">Lazy-imports tts_long; honours --no-sandhi, --seed, --ref. Detects language → routes to TW stack.</text>
+
+  <line x1="440" y1="90" x2="440" y2="100" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="105" width="840" height="50" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="40" y="127" font-size="13"><tspan font-weight="700">② Sandhi v1 preprocessor</tspan> — sandhi_preprocessor.py:apply_sandhi()</text>
+  <text x="40" y="145" font-size="11" fill="#6b665c">Lí (T2) tsia&#803;h-pá--bē? → Lí (T2, final) tsiah&#769; (T2→3 sandhi) pá (T2 final) --bē? — non-final syllables rewritten.</text>
+
+  <line x1="440" y1="155" x2="440" y2="165" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="170" width="840" height="50" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="40" y="192" font-size="13" fill="#2b6cb0"><tspan font-weight="700">③ g2p — text/taiwanese.py</tspan> turns POJ → phoneme tokens</text>
+  <text x="40" y="210" font-size="11" fill="#6b665c">Each syllable → [tw_initial?, tw_final, tw_T&lt;n&gt;]. cleaned_text_to_sequence(...) maps to IDs via _symbol_to_id_v2_tw.</text>
+
+  <line x1="440" y1="220" x2="440" y2="230" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="235" width="840" height="50" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="40" y="257" font-size="13" fill="#2b6cb0"><tspan font-weight="700">④ S1 — Text2SemanticDecoder.infer()</tspan></text>
+  <text x="40" y="275" font-size="11" fill="#6b665c">Concatenate [ref_text + ref_semantic + target_text]; autoregressively sample target semantic tokens (top-k=5) until EOS.</text>
+
+  <line x1="440" y1="285" x2="440" y2="295" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="300" width="840" height="50" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="40" y="322" font-size="13" fill="#c05621"><tspan font-weight="700">⑤ S2 — SynthesizerTrn.infer()</tspan></text>
+  <text x="40" y="340" font-size="11" fill="#6b665c">Decode S1 tokens + reference mel + sv_emb → flow.reverse() → Generator → 32 kHz waveform tensor.</text>
+
+  <line x1="440" y1="350" x2="440" y2="360" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="365" width="840" height="50" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="40" y="387" font-size="13" fill="#2f855a"><tspan font-weight="700">⑥ Encode + play</tspan> — write 32 kHz wav, transcode to mp3, afplay</text>
+  <text x="40" y="405" font-size="11" fill="#6b665c">Output to ~/tts/_out/ with cached path; history line appended to ~/tts/_out/history.jsonl.</text>
+
+  <line x1="440" y1="415" x2="440" y2="425" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <text x="40" y="445" font-size="11" fill="#6b665c">Total wall-clock on Apple Silicon ≈ 5–8 s for a 5-second sentence (S1 dominates, S2 is fast).</text>
+</svg>
+<figcaption>圖 6.1 — 端到端推理。整個 pipeline 在 M-series 晶片上大約是 ~250 ms 的 Python 啟動成本，加上 ~5 s 的 S1 取樣，加上 ~1 s 的 S2 解碼，加上 ~500 ms 的 mp3 編碼。</figcaption>
+</figure>
+
+<h3>步驟 1 — CLI dispatch</h3>
+
+<p>使用者層級的進入點是執行檔 <code>~/tts/bin/tts</code>，一個 100 行的 argparse shim，為了 <code>--help</code> 快，它對 <code>tw_synth.py</code> 採用 lazy import。<span class="cite">~/tts/bin/tts:1-80</span></p>
+
+<pre><code><span class="c"># ~/tts/bin/tts</span>
+p.add_argument(<span class="s">"text"</span>, nargs=<span class="s">"?"</span>, <span class="f">help</span>=<span class="s">"Text to synthesize (POJ)."</span>)
+p.add_argument(<span class="s">"--no-sandhi"</span>, action=<span class="s">"store_true"</span>,
+               <span class="f">help</span>=<span class="s">"Skip sandhi v1 preprocessor (default: apply)."</span>)
+p.add_argument(<span class="s">"--seed"</span>, <span class="f">type</span>=<span class="k">int</span>, default=<span class="n">42</span>)
+p.add_argument(<span class="s">"--ref"</span>, <span class="f">help</span>=<span class="s">"Override reference clip"</span>)
+</code></pre>
+
+<p>內部把工作委派給 <code>tw_synth.synthesize()</code>，那是個圍著 <code>_lang_router/router.synthesize()</code> 的薄包裝 — 後者是 2026-05-26 加進來的「逐句語言路由器」。<span class="cite">~/tts/bin/tw_synth.py</span> / <span class="cite">~/tts/_lang_router/router.py:1-30</span></p>
+
+<p>路由器會偵測輸入是純 POJ（拉丁字母 + 台語附加符號、無漢字）、純漢字，還是混合，並把工作分派到對應的 TTS stack。台語的 stack 就是我們一直在描述的這個：</p>
+
+<pre><code><span class="c"># ~/tts/_lang_router/router.py L51-56</span>
+TW_S1  = ROOT / <span class="s">"_s1_trilingual/arm_A_e15_trilingual.ckpt"</span>
+TW_S2  = ROOT / <span class="s">"tw_finetune_synthetic/s2_logs_r4/s2_full_15.pth"</span>
+TW_REF = ROOT / <span class="s">"tw_recording/wavs_norm/001.wav"</span>
+TW_REF_TEXT = <span class="s">"{tw:I hit ê lâng tō sī bô-liōng, bē-kham-tit khuànn lâng hó.}"</span>
+DEFAULT_SEED = <span class="n">42</span>
+</code></pre>
+
+<p>華語的 stack 使用不同的權重（舊版以華語特化的 <code>s1_mixed_zh-e9_arpa_restored_1033.ckpt</code> + <code>s2_G_90_1033.pth</code>，含適當的捲舌子音與 <code>ref_longfeng.wav</code>） — 詳見 <span class="cite">_lang_router/router.py:57-66</span>。</p>
+
+<h3>步驟 2 — Sandhi v1 預處理器（僅 TW）</h3>
+
+<p>台語是聲調語言。每一個音節都有一個本調（T1–T8）。當音節組合成詞組時，<em>非末尾</em>音節會經歷<em>連續變調（tone sandhi）</em> — 表面聲調是由位置決定的，不是書寫系統記載的那個調。台語的變調循環（在 <span class="cite">sandhi_preprocessor.py:54-68</span> 中實作）：</p>
+
+<pre><code><span class="c"># sandhi_preprocessor.py — apply_sandhi() default config</span>
+T1 → T7         <span class="c"># high level → mid level</span>
+T2 → T3         <span class="c"># t2_target = 3 by default</span>
+T3 → T2
+T4 (-h)   → T2  <span class="c"># drop -h, add acute</span>
+T4 (-ptk) → T8
+T5 → T7         <span class="c"># t5_target = 7 (northern), default</span>
+T7 → T3         <span class="c"># DISABLED by default — see HISTORY NOTE 2</span>
+T8 (-h)   → T3
+T8 (-ptk) → T4
+</code></pre>
+
+<p>使用者的 r4 e15 S2 是用 citation-POJ 標籤對應到變調過的音訊來訓練的（一個花了半個專案才發現的標籤 / 音訊不一致）。推理時的 sandhi 預處理器會把輸入的聲調改寫成模型訓練時聽到的那種；介入這個預處理器之後，Breeze-ASR CER 從 <strong>8.89% → 4.44%</strong>。</p>
+
+<p>為什麼叫「v1」？因為使用者把 13 個可切換 flag 全部 ablation 跑過，預設 v1 設定在 canonical 5 句評測上是局部最佳。兩個值得一提的歷史筆記：</p>
+
+<div class="callout">
+<h4>兩個沉默的回歸</h4>
+<ul>
+  <li><strong><code>citation_t3_remap</code> 預設值在 2026-05-22 之前都是 <code>True</code></strong> — 這是「v2」校準，在 r4 e17 時出現回歸。每一個沒明確指定 kwargs 就呼叫 <code>apply_sandhi(poj)</code> 的地方都會被它影響。預設值在 <span class="cite">sandhi_preprocessor.py:33</span> 翻成 <code>False</code>。</li>
+  <li><strong><code>t7_to_t3</code> 預設值在 2026-05-23 之前都是 <code>True</code></strong> — 長內容 ablation 顯示在 r4 e15 上，非末尾 T7 syllable 的 T7→T3 sandhi 反而傷成績（POJ-CER 19.48% → 15.43%，關掉以後）。預設值在 <span class="cite">sandhi_preprocessor.py:21</span> 翻成 <code>False</code>。canonical 5 句測試在這個 flag 上是 byte-identical 的 — 窄評測集把這個 bug 藏了好幾週。</li>
+</ul>
+</div>
+
+<h3>步驟 3 — g2p（POJ → 音素符記）</h3>
+
+<p>g2p 模組是 <span class="cite">text/taiwanese.py</span>。每一個 POJ 音節最多會被拆成 3 個符記：</p>
+
+<pre><code>tw_&lt;initial&gt;        <span class="c"># 17 initials: p ph b m t th n l k kh g ng h ts tsh s j</span>
+tw_&lt;final&gt;          <span class="c"># 277 possible nucleus+coda combinations</span>
+tw_T&lt;tone&gt;          <span class="c"># tones T1..T9</span>
+</code></pre>
+
+<p>以音節「tńg」（T2，「回去」）為例：聲母是 <code>t</code>、韻基 + 韻尾是 <code>ng</code>、聲調附加符號 ◌́ 標記 T2 → 符記變成 <code>tw_t</code> + <code>tw_ng</code> + <code>tw_T2</code>。零聲母音節（<code>á</code>）只吐 [final, tone]。成音節的 m / ng（<code>m̄</code>）吐 [final, tone]，final 取 "m" 或 "ng"。<span class="cite">text/taiwanese.py:24-50</span></p>
+
+<p>Token-to-ID 查找走 <code>cleaned_text_to_sequence()</code>：</p>
+
+<pre><code><span class="c"># text/__init__.py L16-32</span>
+<span class="k">def</span> <span class="f">cleaned_text_to_sequence</span>(cleaned_text, version=<span class="k">None</span>):
+    <span class="k">if</span> version <span class="k">in</span> (<span class="s">"v2tw"</span>, <span class="s">"v2ProTw"</span>, <span class="s">"v2ProPlusTw"</span>):
+        phones = [_symbol_to_id_v2_tw[s] <span class="k">for</span> s <span class="k">in</span> cleaned_text]
+    <span class="k">else</span>:
+        phones = [_symbol_to_id_v2[s] <span class="k">for</span> s <span class="k">in</span> cleaned_text]
+    <span class="k">return</span> phones
+</code></pre>
+
+<h3>步驟 4 — S1 forward（文字 → 語意符記）</h3>
+
+<p>S1 依照第 3 節說明的方式組四段輸入 — 參考文字音素 + BERT、參考語意符記（事先從 reference wav 抽出來）、目標文字音素 + BERT — 然後以使用者的 seed（預設 42）、<code>top_k=5</code>（<span class="cite">configs/s1longer.yaml:32</span> 預設）呼叫 <code>infer()</code>。模型自迴歸取樣最多 1500 個語意符記，遇到 EOS 就提前停止。</p>
+
+<h3>步驟 5 — S2 forward（語意符記 + 參考 → 波形）</h3>
+
+<p>S2 的推理路徑結構上是訓練的鏡像。模型會：</p>
+<ol>
+  <li>透過 <code>ref_enc</code> 把 reference mel 編碼成說話者 embedding <code>g_e</code>。</li>
+  <li>v2Pro 還會跟 eres2net <code>sv_emb</code>（20480 維）融合。</li>
+  <li>把 S1 生成的語意符記 + 目標音素送進 <code>enc_p</code>（TextEncoder + MRTE block） → 得到 prior 參數 <code>(m_p, logs_p)</code>。</li>
+  <li>取樣 <code>z_p ~ N(m_p, exp(logs_p))</code>。</li>
+  <li>反轉 flow：<code>z = flow.reverse(z_p, g_e)</code>。</li>
+  <li>透過 HiFi-GAN generator 解碼：<code>wav = dec(z, g_e)</code>。</li>
+</ol>
+
+<p>一次前向。沒有自迴歸。很快 — 在 Apple Silicon 上對一個 5 秒的句子通常 &lt; 1 s（用 <code>sovits-mlx</code> repo 的 MLX 移植可以再快 3.1 倍）。</p>
+
+<h3>ref-001 的選擇 — 為什麼這個音檔好用</h3>
+
+<p>台語生產用的 reference 是 <code>~/tts/tw_recording/wavs_norm/001.wav</code>，內容是 "I hit ê lâng tō sī bô-liōng, bē-kham-tit khuànn lâng hó."（一個被選為標準 reference 的 8 秒句子）。這個音檔好用的原因是：（a）涵蓋了很廣的聲調範圍；（b）使用者的標準化處理產出乾淨的 −23 LUFS 音訊、無爆音；（c）內容本身就是自然變調過的，所以 reference 的語意符記帶有正確的韻律 prior。</p>
+
+<p>Reference 選得好不好，影響比想像中大。Reference 音檔決定了說話者音色、麥克風色調、房間殘響，並且透過 MRTE 模組的 cross-attention，部分決定了輸出的韻律。挑到不好的 reference（爆音、不尋常的內容、不同房間）就算權重完美也會系統性地降品。</p>
+
+<h3>範例追蹤 — "Guá beh tńg-khì--ah."（我要回家了）的完整流程</h3>
+
+<p>一個端到端的推理追蹤，一步一步走。第一次碰這個 codebase 的時候，值得在 debugger 裡用一個 dry-run 走過去一次。</p>
+
+<table>
+<thead><tr><th>步驟</th><th>輸入</th><th>輸出</th></tr></thead>
+<tbody>
+<tr><td>① CLI dispatch</td><td><code>tts "Guá beh tńg-khì--ah."</code></td><td>router 偵測到 POJ → 從 <code>_lang_router/router.py</code> 載入 <code>TW_S1</code>、<code>TW_S2</code>、<code>TW_REF</code></td></tr>
+<tr><td>② Sandhi v1</td><td><code>Guá beh tńg-khì--ah.</code>（本調）</td><td><code>Guā bé tǹg-khì--ah.</code> — <code>Guá</code> 與 <code>tńg</code> 套 T2→T3；<code>beh</code> 套 T4(-h)→T2；末尾 <code>khì</code> 與 clitic <code>--ah</code> 不變</td></tr>
+<tr><td>③ g2p</td><td><code>Guā bé tǹg-khì--ah</code></td><td>15 個音素符記：<code>[tw_g, tw_ua, tw_T7, tw_b, tw_e, tw_T2, tw_t, tw_ng, tw_T3, tw_kh, tw_i, tw_T3, tw_a, tw_T1, tw_h]</code> → 經 <code>_symbol_to_id_v2_tw</code> 變成 15 個整數 ID</td></tr>
+<tr><td>④ S1.infer()</td><td>15 個 target 音素 ID + 38 個 ref text ID + 200 個 ref semantic ID + BERT 特徵</td><td>~70 個語意符記 ID（自迴歸、top-k=5、第 ~70 步遇到 EOS）</td></tr>
+<tr><td>⑤ S2.infer()</td><td>70 個語意 ID + 15 個 target 音素 + ref mel + sv_emb（20480 維）</td><td>32 kHz 波形張量 <code>shape (1, ~90 000)</code> ≈ 2.8 秒音訊</td></tr>
+<tr><td>⑥ Encode + play</td><td>波形</td><td>寫入 <code>~/tts/_out/&lt;hash&gt;.mp3</code>，<code>afplay</code></td></tr>
+</tbody>
+</table>
+
+<p>在 M2 上的總耗時：~4 秒（S1 ~3 秒處理 70 個符記、S2 ~0.6 秒、~400 ms 的 mp3 編碼與 IO）。每一個編號的邊界都可以在 debugger 裡 checkpoint 那個張量。各步驟最常見的失敗模式：</p>
+
+<ul>
+  <li><strong>② sandhi flag 設錯</strong> → 輸入的聲調跟 S2 訓練時看到的不一致 → 聲調聽起來明顯不對，但 lossy 的 ASR CER 不一定會抓得到。</li>
+  <li><strong>③ OOV 字元</strong>（例如不在 301 個 TW 符記範圍內的特殊 POJ 音節） → <code>cleaned_text_to_sequence</code> 噴 <code>KeyError</code>。容易抓。</li>
+  <li><strong>④ S1 撞到 1500 個符記的長度上限</strong> → 句子被默默截斷，最後一個音節在母音中間被切掉。有時候要播出來才會發現。</li>
+  <li><strong>⑤ ref mel 跟 sv_emb 形狀不對</strong> → 輸出的聲音偏離參考。症狀：「這次跑出來聲音變不一樣」。</li>
+</ul>
+
+<h3>音檔範例</h3>
+
+<p>由上述生產堆疊生成的 canonical 5 句台語評測：</p>
+
+<table>
+<thead><tr><th>POJ 輸入</th><th>華語對應</th><th>音訊</th></tr></thead>
+<tbody>
+<tr><td><code>Lí tsia&#803;h-pá--bē?</code></td><td>你吃飽了沒</td><td><audio controls src="../../tw_samples/demo_01_li_tsiah_pa_be.mp3">demo_01</audio></td></tr>
+<tr><td><code>Kin-á-ji&#803;t thinn-khì tsiok hó.</code></td><td>今天天氣很好</td><td><audio controls src="../../tw_samples/demo_02_kin_a_jit_thinn_khi.mp3">demo_02</audio></td></tr>
+<tr><td><code>Guá beh tńg-khì--ah.</code></td><td>我要回家了</td><td><audio controls src="../../tw_samples/demo_03_gua_beh_tng_khi_ah.mp3">demo_03</audio></td></tr>
+<tr><td><code>Lí khì tó-uī?</code></td><td>你去哪裡</td><td><audio controls src="../../tw_samples/demo_04_li_khi_to_ui.mp3">demo_04</audio></td></tr>
+<tr><td><code>To&#803;h-siā lí.</code></td><td>謝謝你</td><td><audio controls src="../../tw_samples/demo_05_toh_sia_li.mp3">demo_05</audio></td></tr>
+</tbody>
+</table>
+
+<p style="font-size:13px;color:var(--muted)">（檔案在 <code>~/tts/GPT-SoVITS/tw_samples/demo_*.mp3</code>。如果你的瀏覽器沒辦法播，直接打開檔案。）</p>
+</section>
+
+<hr class="section">
+
+<section id="s7">
+<h2><span class="num">7.</span> 台語特化</h2>
+<p class="sub">使用者具體走過的路 — POJ 怎麼變成 301 個新符記、為什麼語料不對稱很重要、以及 4.44% CER 這個數字到底代表什麼。</p>
+
+<h3>台語詞彙表 — 1033 = 732 + 301</h3>
+
+<p>純華語的 S1 詞彙表是 732 個符記，定義在 <span class="cite">text/symbols2.py</span>。台語感知的詞彙表是 1033 個符記 — 正好是華語的 732 個，接上 301 個新的 <code>tw_*</code> 前綴音素。關鍵是<strong>這是一個嚴格前綴擴充</strong>：<code>symbols2_tw.symbols</code> 的前 732 列跟 <code>symbols2.symbols</code> 的前 732 列是 byte-identical 的。</p>
+
+<p>建構方式（<span class="cite">text/symbols2_tw.py:822-836</span>）：</p>
+
+<pre><code><span class="c"># text/symbols2_tw.py</span>
+<span class="c"># (above this block: reproduce the exact 732 zh entries character-for-character)</span>
+
+<span class="k">try</span>:
+    <span class="k">from</span> text.taiwanese <span class="k">import</span> get_taiwanese_symbols <span class="k">as</span> _get_tw_syms
+<span class="k">except</span> ImportError:
+    _sys.path.insert(<span class="n">0</span>, _os.path.dirname(__file__))
+    <span class="k">from</span> taiwanese <span class="k">import</span> get_taiwanese_symbols <span class="k">as</span> _get_tw_syms
+
+_tw_syms = _get_tw_syms()
+_existing = <span class="f">set</span>(symbols)
+<span class="k">for</span> _t <span class="k">in</span> _tw_syms:
+    <span class="k">if</span> _t <span class="k">not</span> <span class="k">in</span> _existing:
+        symbols.append(_t)
+        _existing.add(_t)
+</code></pre>
+
+<p>2026-05-07 之前的歷史值得一提：在那次重構之前，<code>symbols2.py</code> 被 zh 和 tw 共用，靠一個環境變數 <code>GPT_SOVITS_INCLUDE_TW</code> 控制。忘了設這個閘門會默默改變 <code>text_embedding</code> 的尺寸（732 ↔ 1033） — 然後 <code>strict=False</code> 的 ckpt 載入會直接把 embedding 參數丟掉，留下隨機初始化，毒化 zh 推理。後來這個環境變數閘門被拿掉了，改成物理檔案隔離：要哪一份詞彙表，就 import 對應檔案（<code>symbols2_tw.py</code> 或 <code>symbols2.py</code>）。<span class="cite">text/symbols2_tw.py — header comment, lines 1-18</span></p>
+
+<figure>
+<svg viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" aria-label="TW vocab extension">
+  <text x="20" y="22" font-size="14" font-weight="700">TW vocab extension — symbols2_tw.symbols</text>
+
+  <!-- 732 zh block -->
+  <rect x="20" y="40" width="600" height="100" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="320" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#2b6cb0">rows 0..731 — base zh vocab</text>
+  <text x="320" y="88" text-anchor="middle" font-size="12" fill="#1a3a52">byte-identical to symbols2.symbols</text>
+  <text x="320" y="106" text-anchor="middle" font-size="11" fill="#6b665c">[ "AA", "EE", "OO", "b", "c", ..., "_" ]   <-- pinyin initials, finals, special tokens</text>
+  <text x="320" y="124" text-anchor="middle" font-size="11" fill="#6b665c">embedding rows in ckpt: never moved when we extend</text>
+
+  <!-- 301 tw block -->
+  <rect x="630" y="40" width="240" height="100" fill="#fdebd0" stroke="#c05621"/>
+  <text x="750" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#c05621">rows 732..1032 — TW</text>
+  <text x="750" y="88" text-anchor="middle" font-size="12" fill="#5a2d10">301 new tokens, all tw_-prefixed</text>
+  <text x="750" y="106" text-anchor="middle" font-size="11" fill="#6b665c">tw_p, tw_ph, tw_ts, ..., tw_iauh, tw_T1..T9</text>
+  <text x="750" y="124" text-anchor="middle" font-size="11" fill="#6b665c">appended at the end → no ID collision</text>
+
+  <!-- annotation arrows -->
+  <line x1="100" y1="155" x2="320" y2="155" stroke="#2b6cb0" stroke-width="1"/>
+  <line x1="100" y1="155" x2="100" y2="145" stroke="#2b6cb0" stroke-width="1"/>
+  <line x1="320" y1="155" x2="320" y2="145" stroke="#2b6cb0" stroke-width="1"/>
+  <text x="210" y="175" text-anchor="middle" font-size="11" fill="#2b6cb0">732 zh phonemes</text>
+
+  <line x1="640" y1="155" x2="860" y2="155" stroke="#c05621" stroke-width="1"/>
+  <line x1="640" y1="155" x2="640" y2="145" stroke="#c05621" stroke-width="1"/>
+  <line x1="860" y1="155" x2="860" y2="145" stroke="#c05621" stroke-width="1"/>
+  <text x="750" y="175" text-anchor="middle" font-size="11" fill="#c05621">301 tw phonemes</text>
+
+  <!-- example -->
+  <rect x="20" y="210" width="850" height="150" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="40" y="232" font-size="13" font-weight="700">Example: how "tńg" (T2, "to return") becomes 3 tokens</text>
+
+  <text x="40" y="258" font-size="12" font-family="SF Mono, monospace">POJ syllable: tńg</text>
+  <text x="40" y="278" font-size="12" font-family="SF Mono, monospace">unicodedata.normalize('NFD', 'tńg')  →  t + n + ◌́ + g</text>
+  <text x="40" y="298" font-size="12" font-family="SF Mono, monospace">  - initial: 't'      → tw_t       → id 891</text>
+  <text x="40" y="316" font-size="12" font-family="SF Mono, monospace">  - final:   'ng'      → tw_ng      → id 945</text>
+  <text x="40" y="334" font-size="12" font-family="SF Mono, monospace">  - tone:    T2 (◌́)    → tw_T2      → id 1021</text>
+  <text x="40" y="352" font-size="11" fill="#6b665c">All three IDs are in the 732..1032 range — distinct from any zh ID.</text>
+</svg>
+<figcaption>圖 7.1 — 台語詞彙表擴充。732 個 zh 列保留不動；301 個 tw 列接在尾巴。這個佈局讓第 5 節的 embedding transplant 變得可行。</figcaption>
+</figure>
+
+<h3>POJ 音素庫存的細節</h3>
+
+<p>17 個聲母（<span class="cite">text/taiwanese.py:33</span>）：</p>
+
+<p class="eq">p, ph, b, m, t, th, n, l, k, kh, g, ng, h, ts, tsh, s, j</p>
+
+<p>外加零聲母音節。韻基庫存：</p>
+
+<p class="eq">iau, oai, uai, ai, au, ia, io, iu, oa, oe, ua, ue, ui, er, ir, oo, a, e, i, o, u</p>
+
+<p>韻尾（後綴）：</p>
+
+<p class="eq">∅, m, n, ng, p, t, k, h, nn, mh, nh, ngh, nnh</p>
+
+<p>外加成音節鼻音 <code>m, ng, mh, ngh</code>。韻基 × 韻尾的笛卡兒積（過濾合法組合之後）= 277 個 final。</p>
+
+<p>聲調 T1–T9（T6 在現代台語不使用；T9 保留給特殊情況）。聲調透過 NFD 分解從 POJ 附加符號讀出來：</p>
+
+<pre><code><span class="c"># text/taiwanese.py — _normalize_syllable()</span>
+nfd = unicodedata.normalize(<span class="s">'NFD'</span>, syl.lower())
+<span class="k">for</span> ch <span class="k">in</span> nfd:
+    <span class="k">if</span> ch <span class="k">in</span> _TONE_DIACRITIC:
+        tone = _TONE_DIACRITIC[ch]
+    <span class="k">elif</span> unicodedata.combining(ch):
+        <span class="k">continue</span>
+    <span class="k">else</span>:
+        out.append(ch)
+</code></pre>
+
+<p>附加符號到聲調的對映：◌́ → T2、◌̀ → T3、◌̂ → T5、◌̄ → T7、◌̍ → T8，無附加符號 → T1。沒有附加符號但帶 <code>-h/-p/-t/-k</code> 韻尾可以區分 T4 vs T8。T8 用的垂直線 ◌̍ 長期是痛苦的來源 — POJ 文件對 POJ 獨有母音 <code>oo</code> 該寫成 <code>o&#807;</code> 或 <code>o&#778;</code> 寫法不同，parser 透過 U+0358 combining-dot fallback 處理兩種寫法，落地在 <span class="cite">text/taiwanese.py:138-150</span>。</p>
+
+<h3>sheet.csv 不一致 — 以及為什麼還是能跑</h3>
+
+<p>使用者的 300 個 wav 語料是從一份 Google Sheet 錄出來的，每一列有 POJ 轉寫，使用者照著唸。試算表上的轉寫是<strong>本調 POJ</strong>（紙上看到的形式）。使用者實際唸出來的是<strong>變調過後的 POJ</strong>（嘴巴實際發出來的形式）。例如：</p>
+
+<table>
+<thead><tr><th>試算表標籤</th><th>實際錄到的內容</th></tr></thead>
+<tbody>
+<tr><td><code>tńg-khì</code>（T2 + T3）</td><td>唸成 <code>tng3-khì</code> — T2 在末尾 T3 前變為 T3</td></tr>
+<tr><td><code>tsia&#803;h-pá</code>（T8 + T2）</td><td>唸成 <code>tsia&#803;h2-pá</code> — 非末尾 T8h 變為 T3</td></tr>
+</tbody>
+</table>
+
+<p>這是一個<strong>有歧義的訓練對映</strong>：從本調符記序列到一個跟標籤聲調並不對應的音訊實作。一個天真模型會折中 — 有時生成本調、有時生成變調，沒辦法分辨該用哪個。</p>
+
+<p>緩解方法是推理時的 sandhi-v1 預處理器：把輸入 POJ 改寫成模型訓練時聽到的形式。Breeze-ASR CER 從 8.89% → 4.44%。更根本的修正是<strong>Phase 7 S1 重訓</strong>，用變調對齊的標籤（見第 5 節與旅程部落格） — 直接讓 S1 學成「預期看到變調過的輸入」，把推理時的不一致完全消除。</p>
+
+<h3>範例追蹤 — 5 音節語句的變調套用</h3>
+
+<p>拿 <code>Guá beh tńg-khì--ah.</code>（我要回家了）來追蹤每個音節的聲調從本調 → 表面音調的變化。這正是 <code>sandhi_preprocessor.apply_sandhi()</code> 在 tokenize 之前對輸入做的事：</p>
+
+<table>
+<thead><tr><th>音節</th><th>本調</th><th>在句子中的位置</th><th>觸發的規則</th><th>表面音調</th></tr></thead>
+<tbody>
+<tr><td><code>Guá</code></td><td>T2 (◌́)</td><td>非末尾（後面是 <code>beh</code>）</td><td><code>t2_target=3</code> → T2 → T3</td><td>T3（Guā）</td></tr>
+<tr><td><code>beh</code></td><td>T4（-h，無附加符號）</td><td>非末尾</td><td>T4(-h) → T2（去掉 -h，加上 acute）</td><td>T2（bé）</td></tr>
+<tr><td><code>tńg</code></td><td>T2 (◌́)</td><td>非末尾</td><td>T2 → T3</td><td>T3（tǹg）</td></tr>
+<tr><td><code>khì</code></td><td>T3 (◌̀)</td><td>後面只有中性 clitic <code>--ah</code></td><td>無 — clitic 把前一個音節視為句末</td><td>T3（khì，未變）</td></tr>
+<tr><td><code>--ah</code></td><td>T0（中性）</td><td>末尾</td><td>無 — 中性聲調從不變調</td><td>T0（--ah）</td></tr>
+</tbody>
+</table>
+
+<p>所以實際送進 <code>cleaned_text_to_sequence()</code> 的字串不是 <code>Guá beh tńg-khì--ah</code>，而是改寫後的 <code>Guā bé tǹg-khì--ah</code>。訓練音訊是以表面音調錄製的，所以 S1 在推理時期待的就是表面音調 — 這正是第 6 節範例追蹤表中步驟 ② 的全部意義。</p>
+
+<p>第 6 節提到的兩個沉默回歸預設值也在這裡顯現。如果 <code>t7_to_t3=True</code>（舊預設），非末尾的 T7 會被映射到 T3。這個句子裡沒有 T7 本調音節，所以不管 flag 開不開，輸出都是 byte-identical 的 — 這也正是這個回歸藏了好幾週的原因：canonical 5 句評測沒有處於關鍵位置的 T7 音節。長內容稽核才抓到（關掉之後 POJ-CER 19.48% → 15.43%），預設值在 <span class="cite">sandhi_preprocessor.py:21</span> 翻成 <code>False</code>。</p>
+
+<h3>生產堆疊（目前）</h3>
+
+<table>
+<thead><tr><th>元件</th><th>檔案</th><th>備註</th></tr></thead>
+<tbody>
+<tr><td>S1（三語）</td><td><code>~/tts/_s1_trilingual/arm_A_e15_trilingual.ckpt</code></td><td>arm_A e15 + base 列 0..731 移植（第 5 節）</td></tr>
+<tr><td>S2（TW r4）</td><td><code>~/tts/tw_finetune_synthetic/s2_logs_r4/s2_full_15.pth</code></td><td>r4 e15、v2ProTw、RVQ 凍結</td></tr>
+<tr><td>Sandhi</td><td><code>~/tts/GPT-SoVITS/sandhi_preprocessor.py</code></td><td>v1 預設（commit <code>ce197de</code>）</td></tr>
+<tr><td>Reference</td><td><code>~/tts/tw_recording/wavs_norm/001.wav</code></td><td>使用者本人，8 秒，內容已變調</td></tr>
+<tr><td>詞彙表</td><td><code>text/symbols2_tw.py</code></td><td>1033 個符記（732 zh + 301 tw）</td></tr>
+<tr><td>Router</td><td><code>~/tts/_lang_router/router.py</code></td><td>每句 TW / ZH / EN 分派</td></tr>
+</tbody>
+</table>
+
+<h3>4.44% Breeze CER 這個數字 — 它真正代表什麼</h3>
+
+<p>從 r4 e15 + sandhi v1，在 canonical 5 句評測（<code>~/tts/_eval_methodology/eval_canonical/</code>）上用 Breeze-ASR-26（聯發科）測得的頭條數字，是 <strong>4.44% CER</strong>。這個數字在內部被廣為引用，但若照字面解讀其實非常誤導。三個 caveat：</p>
+
+<ol>
+  <li><strong>部分是華語翻譯雜訊，不是語音聽錯。</strong>Breeze 的訓練語料是 Mandarin-Taigi-aware：在轉寫台語語音時，它有時會吐華語<em>翻譯</em>（<code>沒</code> vs <code>嗎</code>、<code>去</code> vs <code>家</code>）而不是實際的語音內容。那些字元替換在 CER 計算上是 edits，但根本不是 TTS 錯誤 — 是 ASR 在做翻譯選擇的變異。使用者估計 4.44% 中有 1–2 個百分點是這個 artifact，不是真正的語音錯誤。</li>
+  <li><strong>已經接近 ASR 自身的雜訊地板。</strong>同一段音訊跑兩次 Breeze-ASR-26 會給出不同轉寫。使用者耳朵能清楚聽出差別的模型版本（更準的聲調、更乾淨的子音）之間的 CER 差距有時 &lt; 1pp — 已經低於 ASR 自己的方差。</li>
+  <li><strong>長句絕對不是 4.44%。</strong>Canonical 測試是 5 個短句。13 句長內容稽核（<code>~/tts/_long_sandhi_ablation/</code>）顯示真正長句的 POJ-CER 大約是 <strong>~19.5%</strong>。4.44% 是「只有短句」的數字。</li>
+</ol>
+
+<p>這個數字是為了可重現而報告，不是為了給模型排名。第 8 節會講使用者真正信賴的是什麼評估方法。</p>
+</section>
+
+<hr class="section">
+
+<section id="s8">
+<h2><span class="num">8.</span> 評估方法</h2>
+<p class="sub">為什麼 ASR-based CER 在品質曲線高端會嚴重誤導 — 以及什麼東西該信。</p>
+
+<p>專案大部分時間裡，使用者都依賴 <strong>Breeze-ASR-26</strong>（聯發科） — 一個從 Whisper 衍生、針對華語 / 台語調校過的 ASR — 來對 canonical 5 句評測計算字元錯誤率（CER）以對應 ground-truth POJ。這就是 4.44% 這個頭條數字的由來。專案進行到三分之二的時候，使用者比較仔細地稽核了這個 ASR，發現三個問題。</p>
+
+<h3>問題 1 — Breeze 在做翻譯，不是在做轉寫</h3>
+
+<p>Breeze 的訓練資料混合華語、台語語音（以及台語對華語的翻譯）。在台語音訊上，它有時候會吐<em>對應的華語意譯</em>而不是實際語音內容。同一個 TTS 生成 clip 的兩個例子：</p>
+
+<figure>
+<svg viewBox="0 0 880 280" xmlns="http://www.w3.org/2000/svg" aria-label="ASR comparison">
+  <text x="20" y="22" font-size="14" font-weight="700">Same audio, two ASRs disagree on what was said</text>
+
+  <rect x="20" y="40" width="850" height="50" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="40" y="62" font-size="12">audio input: TTS-generated "<tspan font-family="SF Mono, monospace">Lí tsia&#803;h-pá--bē?</tspan>"  (POJ — "have you eaten?")</text>
+  <text x="40" y="80" font-size="11" fill="#6b665c">ground truth POJ (after sandhi v1): Lí tsia&#803;h-pá--bē</text>
+
+  <rect x="20" y="105" width="410" height="80" rx="6" fill="#fbe7e6" stroke="#9b2c2c"/>
+  <text x="40" y="125" font-size="12" font-weight="700" fill="#9b2c2c">Breeze-ASR-26 (Mandarin-aware)</text>
+  <text x="40" y="143" font-size="12" font-family="SF Mono, monospace">output: 你 吃 飽 了 沒</text>
+  <text x="40" y="161" font-size="11" fill="#6b665c">→ this is the Mandarin TRANSLATION, not Taigi text</text>
+  <text x="40" y="178" font-size="11" fill="#6b665c">→ counts as ~5 character substitutions in CER</text>
+
+  <rect x="450" y="105" width="420" height="80" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="470" y="125" font-size="12" font-weight="700" fill="#2f855a">linshoufan/whisper-small-nan-tw-pinyin</text>
+  <text x="470" y="143" font-size="12" font-family="SF Mono, monospace">output: li2 ciah8 pa2 be7</text>
+  <text x="470" y="161" font-size="11" fill="#6b665c">→ tone-marked POJ pinyin, what was actually said</text>
+  <text x="470" y="178" font-size="11" fill="#6b665c">→ alignable to ground-truth POJ token-by-token</text>
+
+  <rect x="20" y="205" width="850" height="60" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="40" y="225" font-size="12" font-weight="700" fill="#2b6cb0">Conclusion</text>
+  <text x="40" y="243" font-size="12">Breeze gives a CER number that conflates phonetic error with Hokkien→Mandarin translation choice variance.</text>
+  <text x="40" y="261" font-size="12">linshoufan POJ ASR aligns to the actual phones — better for ablations, worse for human-readable output.</text>
+</svg>
+<figcaption>圖 8.1 — 同一段 TTS 音訊、兩個 ASR。Breeze 的輸出看起來像轉寫，但其實有部分是翻譯；它會因為跟 TTS 品質無關的原因把 CER 撐高。</figcaption>
+</figure>
+
+<h3>問題 2 — ASR 自己的雜訊地板</h3>
+
+<p>同一段音訊跑兩次 Breeze-ASR-26 會給出不同的轉寫。使用者實際量過：在同一組固定音訊上，兩次跑之間的平均 CER 大約是 0.5–1 個百分點。這是 <em>ASR 自身的方差</em>，不是 TTS 的方差。比較兩個真實差距小於 1pp CER 的模型，就是在比雜訊。</p>
+
+<p>這解釋了專案中段一連串令人挫敗的體驗：r5 e16 量到 4.44%、r5 e17 量到 12.76%、r6 e21 量到 13.97%。其中一些差距是真的（r6 確實比較差），有些則落在 ASR 雜訊內（r4 vs r8 差距 &lt; 1pp，耳朵也聽不出差別）。使用者的耳朵在品質曲線高端，給出比 ASR 一致的排名。</p>
+
+<h3>問題 3 — ASR 量不準聲調</h3>
+
+<p>就算是 linshoufan 的 POJ ASR，聲調區分也很弱。T2 vs T3 vs T5 在聲學上會擠在一起（都是從不同起點降下來的「下降調」），ASR 在使用者的評測集上以 &gt; 5% 的比例把它們搞混。所以 POJ-ASR 是「測 TTS 講出哪個音節」的正確工具，但對「測哪個聲調」依然不可靠。</p>
+
+<p>但聲調是台語最重要、最聽得出來的特徵。錯一個聲調比一個有點悶的子音嚴重 — 它會把詞義變掉。使用者的耳朵能抓到 ASR 系統性地漏掉的聲調錯誤。</p>
+
+<h3>使用者真正信任的東西</h3>
+
+<p>從最可靠到較不可靠：</p>
+
+<ol>
+  <li><strong>使用者的耳朵，在 held-out test set 上。</strong>慢、貴、不可規模化 — 但聲調品質的唯一可靠度量。本專案中每一個模型挑選決定（e6 vs e10、arm A vs arm B 等）的最終 tie-breaker。</li>
+  <li><strong>linshoufan POJ ASR 用來算音節層級 POJ-CER。</strong>抓音節層級回歸的正確工具。適合 ablation。</li>
+  <li><strong>對 ground-truth 錄音的 Mean Cepstral Distortion (MCD)</strong> — 直接量譜距離、不需要 ASR。本專案沒用得夠多；未來任何 TTS 評估工作預設都該用這個。</li>
+  <li><strong>Breeze-ASR-26 CER。</strong>4.44% 數字的來源，但只當成一個有噪音的代理指標。在品質相近的模型之間，不是排名訊號。</li>
+</ol>
+
+<div class="callout note">
+<h4>給未來評估的建議</h4>
+<p>如果你要評估一個低資源聲調語言的 TTS，不要倚賴單一 ASR 的 CER。至少用兩個來自不同訓練家族的 ASR、加上對 ground-truth reference 的 MCD、加上至少 20 個隨機句子的 held-out 人工評估面板。在雜訊地板附近的單一數字 CER，會系統性地誤導你對模型的排名判斷。</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s9">
+<h2><span class="num">9.</span> 壞掉、進行中、未來</h2>
+<p class="sub">老老實實列出死路、暫停中的工作、以及現在真正在做的東西。</p>
+
+<h3>F5-TTS-TW — 退役</h3>
+
+<p>完整 postmortem 在 <code>~/tts/_f5_tts_tw_POSTMORTEM.md</code>。摘要：12 個版本，全部失敗。架構 / 資料不匹配是控制變數 — F5-TTS 預期有 ~100k+ 小時的預訓練；使用者只有 16 小時。12 次嘗試只改變了<em>哪一種</em>失敗模式擊中（catastrophic forgetting vs no-learning-with-frozen-DiT vs NaN cascade vs vocab-density imbalance），不是有沒有失敗模式擊中。F5-TTS-TW 這條路永久退役。</p>
+
+<p>這是本專案最昂貴的負面結果 — 八個月的間斷算力、~87 GB 的 checkpoint、零生產輸出。第 1 節的結構性洞察（兩階段加離散符記，對低資源跨語言擴充贏過單階段）是用這些 F5 嘗試換來的。</p>
+
+<h3>客家語 — Phase 1 完成、Phase 2 卡住</h3>
+
+<p>台語成功之後，使用者在同一個架構上開始做客家語擴充。Phase 1（g2p 前端、symbols 擴充、從教育部客語辭典收集語料）已經完成。Phase 2（S1 微調 + S2 微調）卡在 HAT（客家事務委員會）語料的取得 — 現有的教育部客語資料太小，沒辦法穩定訓練。目前在等資料合作。</p>
+
+<h3>語言路由器 — 目前的 code-switching 解法</h3>
+
+<p>最新加入生產的一塊架構是<strong>逐句語言路由器</strong>，位於 <code>~/tts/_lang_router/router.py</code>。它讓 <code>tts "你好。Lí hó."</code> 可以跑 — 輸入被切成 TW 與 ZH spans（<code>spans.py</code>），每個 span 被分派到對應 stack（TW：三語 S1 + r4 S2；ZH：<code>e9_arpa_restored_1033</code> + <code>s2_G_90_1033</code>；EN：F5-TTS bilingual base），最後波形 clip 接起來。<span class="cite">_lang_router/router.py:1-30</span></p>
+
+<p>能跑，但不完美：</p>
+<ul>
+  <li>跨 span 的聲音匹配只是近似（不同模型用不同機制複製說話者）。</li>
+  <li>Span 邊界會有可聽得到的不連續 — 在 <code>spans.py</code> 裡有一個小 crossfade，但不是完整的韻律一致性。</li>
+  <li>EN stack 用的是 F5-TTS 公開的 bilingual base — 從使用者台語 reference 重新採樣到 24 kHz 來 clone 聲音。對 TW 句子內部夾雜的短 EN 片語是夠用的；獨立 EN 表現很弱。</li>
+</ul>
+
+<h3>接下來真正會做的事</h3>
+
+<p>從旅程部落格與使用者目前的程式碼狀態來看，粗略優先順序：</p>
+
+<ol>
+  <li><strong>更多使用者本人錄音</strong> — 推到 50–60 分鐘的自有聲音。主觀目標 ~88/85 流暢度 / 發音（現在大約是 ~80/75）。</li>
+  <li><strong>長內容穩定性</strong> — S1 偶爾在 &gt; 60 音節的輸入上會崩到靜音或重複。Router 的逐句切割能緩解但無法根治。真正的長句 POJ-CER 是 ~19.5%，不是 4.44%。</li>
+  <li><strong>MLX S1 移植</strong> — S2 已經透過 <code>sovits-mlx</code> 加速了 3.1×；現在 S1 是慢的那一塊。把 S1 移植到 MLX 大致可以在 Apple Silicon 上把端到端推理時間砍一半。</li>
+  <li><strong>漢字輸入</strong> — 與 POJ 並列。外部的漢字到 POJ 轉換器（教育部辭典是其中一個來源）讓使用者可以打漢字、拿到台語發音。目前未實作。</li>
+  <li><strong>客家語 Phase 2</strong> — HAT 語料取得時解凍。</li>
+</ol>
+
+<div class="callout">
+<h4>最乾淨的單一 takeaway</h4>
+<p>如果你只能讀這整份文件中的一句話，就讀這句：<strong>對兩階段 TTS 中任何聲調、發音、用詞錯誤，先懷疑 S1，不要懷疑 S2</strong>。AR 模型是決定<em>要吐哪個碼</em>的；聲碼器只是把符記算成聲音。本專案花四個月反覆重訓 S2 才慢慢學會這個教訓。現在你不用走這條路。</p>
+</div>
+</section>
+
+<div class="footer">
+<p>文件版本：2026-05-28 · 台語生產版 · 基於 r4 e15 S2 + arm_A e15 三語 S1 + sandhi v1 + ref-001 寫成。</p>
+<p>程式碼引用以 <span class="cite">path:line</span> 形式指向 <code>~/tts/GPT-SoVITS/</code>。所有架構主張在撰寫時都已對照正在跑的生產程式碼驗證過。</p>
+<p>進一步閱讀：<a href="../../blog/TW_TTS_journey.zh-tw.md">六個月旅程部落格</a>、<a href="../../TAIWANESE.zh-tw.md">TAIWANESE.zh-tw.md</a>、以及<a href="../../../_f5_tts_tw_POSTMORTEM.md">F5-TTS-TW postmortem</a>（姊妹 repo）。</p>
+</div>
+
+</main>
+</body>
+</html>

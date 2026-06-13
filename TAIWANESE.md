@@ -7,13 +7,26 @@ transplant.
 
 > 🇹🇼 [繁體中文版本 → TAIWANESE.zh-tw.md](./TAIWANESE.zh-tw.md)
 
+> 📘 **Architecture deep-dive:** for a first-principles walk through how S1, S2,
+> the RVQ codebook, and the TW vocab extension work — with `path:line` citations
+> into this repo — see [`docs/architecture/index.html`](./docs/architecture/index.html)
+> ([中文版](./docs/architecture/index.zh-tw.html)).
+
 ---
 
 ## What this is
 
-A two-stage neural TTS that takes **POJ-with-diacritics** (e.g.
-`Lí hó, lí kin-á-ji̍t kòe liáu hó--bô?`) and synthesizes natural
+A two-stage neural TTS that takes **POJ-with-diacritics** or
+**Tâi-lô-with-diacritics** (e.g. `Lí hó, lí kin-á-ji̍t kòe liáu hó--bô?`
+or `Lí hó, lí kin-á-ji̍t kuè liáu hó--bô?`) and synthesizes natural
 Taiwanese speech in the cloned voice of a single reference speaker.
+
+> **Updated 2026-06-05 — orthography**: the model trains and operates
+> internally in **Tâi-lô**. POJ input is accepted by every public entry
+> (CLI, `tw_synth.synthesize`, web UI, recording sheets, eval files) and
+> is converted at the G2P boundary by `poj_to_tailo.normalize()`. The
+> normalizer is idempotent so already-Tâi-lô input passes through
+> unchanged. Full spec: `../ORTHOGRAPHY_CONVENTION.md`.
 
 - **S1 (GPT)** — autoregressive token model: POJ phoneme tokens → SoVITS
   semantic codes. Trained from `s1v3` Mandarin base, vocabulary expanded
@@ -111,6 +124,37 @@ text   │ preprocessor   │    │ (732 + 301 tw_*)   │    │ trilingual  �
 ```
 
 ### TW-specific design choices
+
+**0. Orthography normalization (POJ → Tâi-lô) at the G2P entry.**
+
+`poj_to_tailo.py` is the single canonical normalizer. Every code path
+that goes "user text → `tw_*` phoneme tokens" must call
+`poj_to_tailo.normalize()` **before** vocab lookup. Wired into:
+
+```
+sandhi_preprocessor.py           ← calls normalize() on input
+GPT_SoVITS/text/__init__.py      ← G2P entry; calls normalize()
+../_lang_router/router.py        ← TW span → normalize() → S1
+_s1_r*/scripts/build_manifest.py ← training data prep; calls normalize()
+```
+
+Mapping table (complete; see `../ORTHOGRAPHY_CONVENTION.md` for rationale
+and worked examples):
+
+| POJ | Tâi-lô |
+|---|---|
+| `chh` | `tsh` |
+| `ch` (initial) | `ts` |
+| `oa` | `ua` |
+| `oe` | `ue` |
+| `eng` (rime) | `ing` |
+| `ek` (rime) | `ik` |
+| `o͘` (POJ dotted o) | `oo` |
+| `ⁿ` (nasal superscript) | `nn` (rime suffix) |
+
+Property required of any update: `normalize(normalize(s)) == normalize(s)`
+for any `s`. Add an idempotency test case to `poj_to_tailo.py:__main__`
+when you add a rule.
 
 **1. Vocabulary expansion (732 → 1033 tokens)**
 
@@ -253,27 +297,108 @@ T8 (-p/-t/-k) → T4
 T9 → unchanged (rare)
 ```
 
-The default flag set reproduces the "v1" configuration that produced
-our best-CER eval (`_eval_r4_e15_sandhi/` = 4.44% POJ-CER on the
-canonical 5-sentence test set, ~15% on a 13-sentence long-content
-test):
+The default flag set today is **sandhi v8.8**, which builds on v5
+(mono-token forward-join inside every phrase, iterated to a fixed
+point, with the proclitic exception list emptied) and adds the
+following inference-time rules:
+
+- **v6 — proper-noun guard**: tokens with a non-initial Cap segment
+  (`tùi-Tâi-tiong`, `kàu-Thô-hn̂g`) or members of the `PROPER_NOUNS`
+  dictionary do not forward-join.
+- **v7 — break-before-particle**: the chain breaks if the next
+  token starts with one of `ê / kàu / tuì / tùi / sī / sì / khì /
+  lóng / to / mā / tō / chiū / a̍h / iah / kah / kap`, plus the
+  degree adverbs `chin / tsin / chiok / tsiok / kài`.
+- **v7.2 — NP-aware suppression**: the pronoun-chain protection
+  from v3/v4 only fires when the chain so far is *light* (purely
+  pronoun + break-particle). As soon as a real content noun joins
+  (e.g. `chhia`), the break-before-particle rule resumes.
+- **v8 — manual `|` hard-break**: a user-written `|` in source POJ is
+  treated as a hard chain break with no effect on sandhi tones
+  (escape hatch for open-class content verbs the rule engine cannot
+  tag — e.g. `Chit-phiⁿ sī tùi sin-bûn | hoan-e̍k--ê.`).
+- **v8.3 — `NEGATION_HEADS`**: `mài`, `m̄`, `bô`, `bē`, `bōe`
+  (POJ/Tâi-lô double-spelling). When the previous bare-mono token
+  is one of these, a single-step UNLESS exception bypasses the
+  break-before-particle rule.
+- **v8.4 — hyphenated-word no forward-chain**: a multi-syllable
+  hyphenated token (containing `-` but not the `--` enclitic) does
+  not forward-join, and its last syllable stays at citation. So
+  `Ji̍t-pún-uē guá` — `uē` keeps citation tone.
+- **v8.6 — `siūⁿ`/`siūnn`** added to `BREAK_BEFORE_UNLESS_PRONOUN`.
+- **v8.7 — `oāⁿ`/`uānn`** added to `BREAK_BEFORE_UNLESS_PRONOUN`.
+- **v8.8 — pronoun-tail pass-through (the headline rule)**: v8.3's
+  pronoun exception fires when the chain head **OR** chain tail is
+  a pronoun (originally just head). Intuition: a pronoun
+  *passes-through forward* across whatever it's attached to. Case:
+  `Kā goá kóng.` — chain so far is `Kā-goá`, head = `Kā` (not a
+  pronoun) but tail = `goá` (pronoun) — so `kóng` is allowed to
+  join → `Kà-gua-kóng.`. Regressions are safe: `Mài koh kóng che`
+  has chain `Mài-koh` with tail = `koh` (not a pronoun), so the
+  break fires; `Sin-bûn kóng` still breaks via v8.4
+  hyphenated-word-no-forward-chain.
+
+The current TW primary, **r14 e5**, was trained on **v5** labels;
+v6/v7/v7.2/v8.x reshape chain boundaries at inference time. The 4.44%
+POJ-CER baseline above was measured under the historical "v1"
+config (sandhi cycle only, no auto-join).
 
 ```python
+# r7+/r14 stack (current TW primary: r14 e5 + v8.8 runtime)
 apply_sandhi(poj,
-             t2_target=3, t5_target=7,
+             t2_target=1, t5_target=7,     # textbook bare T2 landing
              citation_t3_remap=False,
-             t7_to_t3=False)
+             t7_to_t3=True,
+             auto_join_subject_pronouns=True,  # v5: every mono token chains
+             proper_noun_guard=True,           # v6
+             break_before_unless_pronoun=True) # v7/v8.x break-before + v7.2 NP-aware + v8.3 NEGATION_HEADS + v8.8 pronoun-tail pass-through
+
+# r4-era stack (fallback ship)
+apply_sandhi(poj,
+             t2_target=3, t5_target=7,     # southern grave T2 landing
+             citation_t3_remap=False,
+             t7_to_t3=True,
+             auto_join_subject_pronouns=True,
+             proper_noun_guard=True,
+             break_before_unless_pronoun=True)
 ```
+
+The `PROPER_NOUNS` dictionary and `BREAK_BEFORE_PARTICLES` set are
+module-level in `sandhi_preprocessor.py` and can be monkey-patched
+before the first `apply_sandhi()` call:
+
+```python
+import sandhi_preprocessor as S
+S.PROPER_NOUNS |= {"Tām-súi", "Sin-tek-koān"}          # extend v6 dict
+S.BREAK_BEFORE_PARTICLES -= {"chin", "tsin"}            # roll back the degree-adverb addition
+```
+
+The router's `_t2_for_s1(s1_path)` picks `t2_target=3` for r4 paths
+and `1` for everything from r7 onward (r7, r11, r12b, r13, r14). See
+`SUCCESS_RECIPES.md` Recipe 18 (v5 + per-stack t2 + loop guard) and
+Recipe 19 (v6/v7/v7.2/v8.x + r14 e5 as TW primary) for the full write-up.
 
 ### Important defaults (history notes)
 
-**`t7_to_t3` defaults to `False`** (since commit
-[022b744](../../commit/022b744)).
-T7→T3 sandhi on non-final T7 syllables actively hurts r4 e15 quality
-on long content (POJ-CER 19.48% → 15.43% on the 13-sentence audio-pass
-overlap; two previously collapsed sentences become real speech). The
-canonical 5-sentence test set is byte-identical before/after the flip
-because no non-final T7 appears there.
+**`t7_to_t3` default — current value: `True`** (re-enabled 2026-06-05;
+backup of the previous default at `sandhi_preprocessor.py.bak.before-t7-on`).
+
+The history of this flag:
+
+1. Original default: `True` (matches the linguistic standard cycle).
+2. 2026-05-23: flipped to `False` because T7→T3 on non-final T7 syllables
+   hurt r4 e15 long-content quality (POJ-CER 19.48% → 15.43% on the
+   13-sentence audio-pass overlap; two collapsed sentences recovered).
+   See `~/tts/_long_sandhi_ablation/REPORT.md`.
+3. 2026-06-05: flipped back to `True` for the r12b/r13 line, which is
+   trained on re-sandhi'd corpora that expect T3 in non-final T7
+   positions. Downstream rows like `Bē-lah → Bè-lah` and `tiān-iáⁿ →
+   tiàn-iáⁿ` only surface with the flag on. The canonical 5-sentence
+   eval is byte-identical before/after the flip (no non-final T7
+   appears).
+
+If you run **r4 e15** on long content and see a regression vs the May
+22 number, override at the call site: `apply_sandhi(poj, t7_to_t3=False)`.
 
 **`citation_t3_remap` defaults to `False`** (since commit
 [ce197de](../../commit/ce197de)). The earlier `True` default was a
@@ -286,24 +411,66 @@ All 13 flags can be toggled:
 
 ```python
 apply_sandhi(poj_text,
-             t2_target=3, t5_target=7,        # tone targets
+             t2_target=3, t5_target=7,        # tone targets (r4-era; r7+ uses t2_target=1)
              t1_to_t7=True,
              t2_to_target=True,
              t3_to_t2=True,
              t4h_to_t2=True,
              t4ptk_to_t8=True,
              t5_to_target=True,
-             t7_to_t3=False,                   # ← see history note 2
+             t7_to_t3=True,                    # ← see history note 2 (re-enabled 2026-06-05)
              t8h_to_t3=True,
              t8ptk_to_t4=True,
              phrase_boundary=True,
              enclitic_handling=True,
              citation_t3_remap=False,          # ← see history note 1
              citation_t3_to=5,
-             sandhi_after_double_dash=False)
+             sandhi_after_double_dash=False,
+             # v6/v7/v7.2 runtime flags (2026-06-09)
+             auto_join_subject_pronouns=True,  # v5: mono-token forward-join
+             proper_noun_guard=True,           # v6: PROPER_NOUNS + non-initial-Cap heuristic
+             break_before_unless_pronoun=True) # v7 break-before-particle + v7.2 NP-aware suppression
+
+# Module-level data the runtime flags read:
+#   PROPER_NOUNS            : set[str]   — handled by v6 guard
+#   BREAK_BEFORE_PARTICLES  : set[str]   — handled by v7 break + v7.2 suppression
 ```
 
 See `sandhi_preprocessor.py` for the full documentation.
+
+---
+
+## Sandhi rule history (v1 → v7.2)
+
+| ver | date           | rule                                                                                    |
+|-----|----------------|------------------------------------------------------------------------------------------|
+| v1  | initial        | T2→T1, T3→T2, … phrase-final keeps citation; pronoun forms left at citation              |
+| v1.1| 2026-06-05     | T7→T3 promoted to default (`t7_to_t3=True`)                                              |
+| v2  | 2026-06-06 mid | + iterated preps in the pronoun pre-pass; reverted same day                              |
+| v3  | 2026-06-06 PM  | pronoun auto-join: any pronoun with a successor forward-joins                            |
+| v4  | 2026-06-07/08  | generalised to any mono non-PROCLITIC token (catches `khì / beh / ài / kám / mā / ē`)   |
+| v5  | 2026-06-09     | `PROCLITIC_STAYS_ALONE = frozenset()` — every mono token chains, including `Kā / Hō͘ / Tuì / Kah / Kap` (r14 e5 trained on this labelling) |
+| v6  | 2026-06-09     | **Proper-noun guard.** Tokens with a non-initial Cap segment (`tùi-Tâi-tiong`, `kàu-Thô-hn̂g`) or in `PROPER_NOUNS` dict do not forward-join |
+| v7  | 2026-06-09     | **Break-before-particle.** Chain breaks if next token starts with one of `ê / kàu / tuì / tùi / sī / sì / khì / lóng / to / mā / tō / chiū / a̍h / iah / kah / kap` + degree adverbs `chin / tsin / chiok / tsiok / kài` |
+| **v7.2** | **2026-06-09** | **NP-aware suppression.** Pronoun-chain protection only fires while the chain is *light* (pronoun + break-particle). Once a real content noun joins, break-before-particle resumes. Closes `Goá ê chhia chin hó` → 2 prosodic groups (NP / VP) |
+
+## S1 generation loop guard (2026-06-09)
+
+`t2s_model.py:infer_panel_naive` wraps the AR sampling loop with a
+six-layer guard (default ON; env disable `S1_LOOP_GUARD=0`):
+
+- **RUN_MASK** — 6 identical tokens in a row → mask -inf
+- **1-gram LOOP_KILL** — 15 identical tokens
+- **2-gram cycle** — ≥6 cycles
+- **3-gram cycle** — ≥5 cycles
+- **DOMINANCE** — single token ≥24 of last 40
+- **LOW_DIVERSITY** — ≤6 unique in last 40
+
+The underlying bug: `repetition_penalty` used `scatter_` without
+accumulation, so duplicate indices in the recent-token window
+silently overwrote each other, and the effective penalty was much
+smaller than configured. p5_1/r12b_male: 60 s of looped audio → 10 s.
+Backup of pre-fix file: `t2s_model.py.bak.before-loop-debug`.
 
 ---
 
@@ -375,8 +542,12 @@ Brief overview:
 
 1. Better ZH/EN within the trilingual model (more careful transplant,
    or LoRA-style additional finetune that protects ZH).
-2. Multi-speaker reference adaptation (currently one ref per call).
-3. Tâi-lô input alongside POJ (mostly notation conversion).
+2. Multi-speaker reference adaptation (currently one ref per call —
+   though the r12b "resume from a strong same-domain ckpt + add new
+   speaker on top" recipe works for **training**; runtime ref-cloning
+   is still single-speaker).
+3. ~~Tâi-lô input alongside POJ~~ — done as of 2026-06-05; see
+   `../ORTHOGRAPHY_CONVENTION.md` and `poj_to_tailo.py`.
 4. Han-character input pipeline.
 5. Larger TW corpus (this is the most impactful thing).
 
@@ -434,6 +605,7 @@ expect 5-10% spread.
 GPT-SoVITS/
 ├── TAIWANESE.md                  ← you are here
 ├── TAIWANESE.zh-tw.md            ← Traditional Chinese version
+├── poj_to_tailo.py               ← POJ → Tâi-lô normalizer (idempotent; canonical, 2026-06-05)
 ├── sandhi_preprocessor.py        ← POJ tone-sandhi v1 (13-flag, refactored)
 ├── tw_inference/                 ← inference glue (CLI + Python API + web UI)
 │   ├── README.md

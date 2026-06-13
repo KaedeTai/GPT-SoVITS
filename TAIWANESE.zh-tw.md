@@ -6,12 +6,24 @@ embedding transplant 保留，英語很弱。
 
 > 🇬🇧 [English version → TAIWANESE.md](./TAIWANESE.md)
 
+> 📘 **架構深入指南：** 想從第一原理理解 S1、S2、RVQ 碼本與台語詞彙擴充
+> 實際如何運作（附本 repo 的 `path:line` 程式碼引用），請看
+> [`docs/architecture/index.zh-tw.html`](./docs/architecture/index.zh-tw.html)
+> ([English](./docs/architecture/index.html))。
+
 ---
 
 ## 這是什麼
 
-兩階段神經 TTS。輸入帶聲調符號的 POJ（例如
-`Lí hó, lí kin-á-ji̍t kòe liáu hó--bô?`），合成單一參考聲音的台語語音。
+兩階段神經 TTS。輸入帶聲調符號的 **POJ** 或 **Tâi-lô**（例如
+`Lí hó, lí kin-á-ji̍t kòe liáu hó--bô?` 或
+`Lí hó, lí kin-á-ji̍t kuè liáu hó--bô?`），合成單一參考聲音的台語語音。
+
+> **2026-06-05 update — Orthography**：模型內部一律 **Tâi-lô**。POJ
+> 由所有公開入口（CLI、`tw_synth.synthesize`、Web UI、錄音 sheet、
+> eval 檔案）接受，並在 G2P 邊界經 `poj_to_tailo.normalize()` 轉成
+> Tâi-lô。normalizer 是 idempotent，所以 Tâi-lô 輸入會原封不動通過。
+> 完整規範見 `../ORTHOGRAPHY_CONVENTION.md`。
 
 - **S1 (GPT)** — autoregressive token 模型：POJ phoneme tokens →
   SoVITS semantic codes。從 `s1v3` 國語 base 出發，vocab 從 732 擴
@@ -105,6 +117,37 @@ text   │ preprocessor   │    │ (732 + 301 tw_*)   │    │ trilingual  �
 ```
 
 ### 台語專屬設計
+
+**0. Orthography 正規化（POJ → Tâi-lô）at G2P 入口**
+
+`poj_to_tailo.py` 是唯一的 canonical normalizer。所有「user text →
+`tw_*` phoneme tokens」的 code path 都要在 vocab lookup **前**先呼叫
+`poj_to_tailo.normalize()`。Wire 位置：
+
+```
+sandhi_preprocessor.py           ← 對 input 呼叫 normalize()
+GPT_SoVITS/text/__init__.py      ← G2P 入口；呼叫 normalize()
+../_lang_router/router.py        ← TW span → normalize() → S1
+_s1_r*/scripts/build_manifest.py ← 訓練資料 prep；呼叫 normalize()
+```
+
+完整 mapping table（見 `../ORTHOGRAPHY_CONVENTION.md` 取得 rationale 與
+範例）：
+
+| POJ | Tâi-lô |
+|---|---|
+| `chh` | `tsh` |
+| `ch`（聲母位置） | `ts` |
+| `oa` | `ua` |
+| `oe` | `ue` |
+| `eng`（韻母） | `ing` |
+| `ek`（韻母） | `ik` |
+| `o͘`（POJ dotted o） | `oo` |
+| `ⁿ`（鼻化超 script） | `nn`（韻尾） |
+
+修改 normalizer 時必須維持 idempotency：
+`normalize(normalize(s)) == normalize(s)`。新增規則就在
+`poj_to_tailo.py:__main__` 補一條 idempotency test。
 
 **1. Vocabulary 擴張 (732 → 1033 tokens)**
 
@@ -237,23 +280,94 @@ T8 (-p/-t/-k) → T4
 T9 → 不變 (罕見)
 ```
 
-預設 flag 設定重現 "v1" 組態，即我們最佳 CER eval
-（`_eval_r4_e15_sandhi/` = 4.44% POJ-CER 於正則 5 句測試集，13 句
-長句測試 ~15%）：
+目前的 default flag 設定為 **sandhi v8.8**,在 v5(詞組內每個單音節
+token 都往右連到下一個 bare content token、迭代到不動點、proclitic
+例外清單清空)的基礎上,額外加上以下 inference-time 規則:
+
+- **v6 — 專有名詞守衛**:含非首位 Cap segment(`tùi-Tâi-tiong`、
+  `kàu-Thô-hn̂g`)或位於 `PROPER_NOUNS` 字典的 token 不向右連。
+- **v7 — 語助詞前斷鏈**:下一 token 起頭為 `ê / kàu / tuì / tùi /
+  sī / sì / khì / lóng / to / mā / tō / chiū / a̍h / iah / kah /
+  kap`,以及程度副詞 `chin / tsin / chiok / tsiok / kài` 之一時斷鏈。
+- **v7.2 — NP-aware 抑制**:v3/v4 的代名詞保護只在「輕鏈」(純
+  pronoun + 斷鏈語助詞)時才壓住 break;一旦真正的內容名詞(如
+  `chhia`)加入,斷鏈語助詞規則恢復。
+- **v8 — 手動 `|` 硬斷標記**:使用者在 source POJ 寫的 `|` 視為硬斷,
+  不影響聲調(規則引擎無法 tag 的 open-class 內容動詞的逃生口,例如
+  `Chit-phiⁿ sī tùi sin-bûn | hoan-e̍k--ê.`)。
+- **v8.3 — `NEGATION_HEADS`**:`mài`、`m̄`、`bô`、`bē`、`bōe`
+  (POJ/Tâi-lô 雙寫)。當前一個 bare-mono token 是這幾個 negation 之一時,
+  單步 UNLESS 例外繞過斷鏈語助詞規則。
+- **v8.4 — 已含連字號的多音節詞不向右連**:token 含 `-` 但不是 `--`
+  enclitic 時,不向右連,且最後一音節保本調。例:`Ji̍t-pún-uē guá`,
+  `uē` 保本調。
+- **v8.6 — `siūⁿ`/`siūnn`** 加入 `BREAK_BEFORE_UNLESS_PRONOUN`。
+- **v8.7 — `oāⁿ`/`uānn`** 加入 `BREAK_BEFORE_UNLESS_PRONOUN`。
+- **v8.8 — pronoun-tail 透傳(本版頭條規則)**:v8.3 的 pronoun 例外
+  放寬為「鏈頭 **或** 鏈尾是 pronoun」(原本只看鏈頭)。直覺:pronoun
+  是向後透傳的——不管它前面接的是什麼,只要鏈尾還是 pronoun 就放行。
+  範例:`Kā goá kóng.` 的鏈 `Kā-goá`,頭 = `Kā`(非 pronoun)但尾 =
+  `goá`(pronoun)→ `kóng` 放行 → `Kà-gua-kóng.`。Regression 不破:
+  `Mài koh kóng che` 的鏈 `Mài-koh` 尾 = `koh`(非 pronoun)→ 斷鏈;
+  `Sin-bûn kóng` 因 v8.4 已含連字號不向右連 → 仍斷。
+
+目前 TW primary **r14 e5** 是訓練在 **v5** 標籤上的;v6/v7/v7.2/v8.x 在
+inference 時改變鏈邊界。上面 4.44% POJ-CER 的基準是歷史 "v1" 組態
+(純連變調循環、無自動連讀)下量到的。
 
 ```python
+# r7+ / r14 stack（目前 TW primary: r14 e5 + v8.8 runtime）
 apply_sandhi(poj,
-             t2_target=3, t5_target=7,
+             t2_target=1, t5_target=7,     # 教科書純 T1 落地
              citation_t3_remap=False,
-             t7_to_t3=False)
+             t7_to_t3=True,
+             auto_join_subject_pronouns=True,  # v5: 任何單音節 token 都連
+             proper_noun_guard=True,           # v6
+             break_before_unless_pronoun=True) # v7/v8.x 斷鏈語助詞 + v7.2 NP-aware 抑制 + v8.3 NEGATION_HEADS + v8.8 pronoun-tail 透傳
+
+# r4 系列 stack（fallback ship）
+apply_sandhi(poj,
+             t2_target=3, t5_target=7,     # 南部 grave T2 落地
+             citation_t3_remap=False,
+             t7_to_t3=True,
+             auto_join_subject_pronouns=True,
+             proper_noun_guard=True,
+             break_before_unless_pronoun=True)
 ```
+
+`PROPER_NOUNS` 字典與 `BREAK_BEFORE_PARTICLES` 集合都是
+`sandhi_preprocessor.py` 的 module-level 變數,可在第一次 call
+`apply_sandhi()` 前 monkey-patch:
+
+```python
+import sandhi_preprocessor as S
+S.PROPER_NOUNS |= {"Tām-súi", "Sin-tek-koān"}     # 擴充 v6 字典
+S.BREAK_BEFORE_PARTICLES -= {"chin", "tsin"}      # 退回 v7 加程度副詞前的版本
+```
+
+Driver / router 的 `_t2_for_s1(s1_path)` 會根據檢查點路徑自動選擇
+`t2_target=3`（r4 路徑）或 `1`（r7 之後的 r7、r11、r12b、r13、r14）。
+完整說明見 `SUCCESS_RECIPES.md` Recipe 18(v5 + per-stack t2 + loop
+guard)與 Recipe 19(v6/v7/v7.2/v8.x + r14 e5 作 TW primary)。
 
 ### 重要 default（歷史備註）
 
-**`t7_to_t3` 預設 `False`**（自 commit
-[022b744](../../commit/022b744)）。T7→T3 sandhi 對非末位 T7 音節在
-r4 e15 長句上反而扣分（POJ-CER 19.48% → 15.43%；兩句原本崩潰的句
-子變回正常）。正則 5 句 byte-identical（裡面沒非末位 T7）。
+**`t7_to_t3` 預設 — 目前值：`True`**（2026-06-05 重新打開；先前 default
+備份在 `sandhi_preprocessor.py.bak.before-t7-on`）。
+
+歷史：
+
+1. 最初 default：`True`（符合語言學標準連變調循環）。
+2. 2026-05-23：改成 `False`，因為非末位 T7 syllable 的 T7→T3 在 r4 e15
+   長句上扣分（POJ-CER 19.48% → 15.43%；兩句崩潰句變回正常，
+   見 `~/tts/_long_sandhi_ablation/REPORT.md`）。
+3. 2026-06-05：r12b/r13 線重新打開回 `True`。r13 整個 corpus 已用
+   `t7_to_t3=True` 重新 sandhi，模型預期非末位 T7 位置看到 T3。下游
+   case 像 `Bē-lah → Bè-lah`、`tiān-iáⁿ → tiàn-iáⁿ` 只有打開才出得來。
+   正則 5 句測試 byte-identical（裡面沒非末位 T7）。
+
+如果**仍在跑 r4 e15** 並在長句上看到退步，請在 call site override：
+`apply_sandhi(poj, t7_to_t3=False)`。
 
 **`citation_t3_remap` 預設 `False`**（自 commit
 [ce197de](../../commit/ce197de)）。先前 `True` 是 "v2" calibration，
@@ -265,24 +379,65 @@ r4 e15 長句上反而扣分（POJ-CER 19.48% → 15.43%；兩句原本崩潰的
 
 ```python
 apply_sandhi(poj_text,
-             t2_target=3, t5_target=7,
+             t2_target=3, t5_target=7,        # r4 系列；r7+ 使用 t2_target=1
              t1_to_t7=True,
              t2_to_target=True,
              t3_to_t2=True,
              t4h_to_t2=True,
              t4ptk_to_t8=True,
              t5_to_target=True,
-             t7_to_t3=False,                   # ← 見備註 2
+             t7_to_t3=True,                    # ← 見備註 2（2026-06-05 重新打開）
              t8h_to_t3=True,
              t8ptk_to_t4=True,
              phrase_boundary=True,
              enclitic_handling=True,
              citation_t3_remap=False,          # ← 見備註 1
              citation_t3_to=5,
-             sandhi_after_double_dash=False)
+             sandhi_after_double_dash=False,
+             # v6/v7/v7.2 runtime flags (2026-06-09)
+             auto_join_subject_pronouns=True,  # v5: 單音節 token 向右連
+             proper_noun_guard=True,           # v6: PROPER_NOUNS + 非首位 Cap 啟發式
+             break_before_unless_pronoun=True) # v7 斷鏈 + v7.2 NP-aware 抑制
+
+# 兩個 module-level 資料給 runtime flag 用:
+#   PROPER_NOUNS            : set[str]   — v6 守衛使用
+#   BREAK_BEFORE_PARTICLES  : set[str]   — v7 斷鏈 + v7.2 抑制使用
 ```
 
 詳細說明見 `sandhi_preprocessor.py`。
+
+---
+
+## Sandhi 規則演進 (v1 → v7.2)
+
+| 版本 | 日期           | 規則                                                                                  |
+|------|----------------|----------------------------------------------------------------------------------------|
+| v1   | 初版           | T2→T1、T3→T2 ……，末位字保持本調；代名詞維持本調                                        |
+| v1.1 | 2026-06-05     | T7→T3 提升為預設(`t7_to_t3=True`)                                                       |
+| v2   | 2026-06-06 中午| 預處理加進介詞、迭代；同日退回                                                        |
+| v3   | 2026-06-06 下午| 代名詞自動連讀：任何有後續字的代名詞往右連                                            |
+| v4   | 2026-06-07/08  | 泛化為任何單音節非 PROCLITIC token（含 `khì / beh / ài / kám / mā / ē`）                |
+| v5   | 2026-06-09     | `PROCLITIC_STAYS_ALONE = frozenset()` — 任何單音節 token 都連，包含 `Kā / Hō͘ / Tuì / Kah / Kap`(r14 e5 訓練於此標籤) |
+| v6   | 2026-06-09     | **專有名詞守衛**。含非首位 Cap segment(`tùi-Tâi-tiong`、`kàu-Thô-hn̂g`)或位於 `PROPER_NOUNS` 字典的 token 不向右連 |
+| v7   | 2026-06-09     | **語助詞前斷鏈**。下一 token 起頭為 `ê / kàu / tuì / tùi / sī / sì / khì / lóng / to / mā / tō / chiū / a̍h / iah / kah / kap` + 程度副詞 `chin / tsin / chiok / tsiok / kài` 之一時斷鏈 |
+| **v7.2** | **2026-06-09** | **NP-aware 抑制**。代名詞保護只在「輕鏈」(pronoun + 斷鏈語助詞)時才壓住 break;一旦真正的內容名詞加入,斷鏈語助詞規則恢復。讓 `Goá ê chhia chin hó` → 2 個韻律組(NP / VP) |
+
+## S1 生成迴圈守衛 (2026-06-09)
+
+`t2s_model.py:infer_panel_naive` 的 AR 取樣迴圈現在包了六層 guard，
+預設開啟（可用 `S1_LOOP_GUARD=0` 關閉）：
+
+- **RUN_MASK** — 連續 6 個相同 token → mask -inf
+- **1-gram LOOP_KILL** — 15 個相同 token
+- **2-gram cycle** — ≥6 圈
+- **3-gram cycle** — ≥5 圈
+- **DOMINANCE** — 最後 40 個中單一 token ≥24
+- **LOW_DIVERSITY** — 最後 40 個中只有 ≤6 種唯一 token
+
+根本問題：既有的 `repetition_penalty` 用 `scatter_` 而不累加，最近視
+窗有重複 index 時後一次寫入會覆蓋前一次寫入，實際懲罰係數遠低於設
+定。p5_1 / r12b_male：60 秒迴圈音訊 → 10 秒乾淨。原始檔備份於
+`t2s_model.py.bak.before-loop-debug`。
 
 ---
 
@@ -343,8 +498,12 @@ apply_sandhi(poj_text,
 
 1. 三語模型內 ZH/EN 品質改善（更細緻的 transplant，或 LoRA-style
    保護 ZH 的 finetune）。
-2. Multi-speaker reference adaptation（目前一次一個 ref）。
-3. Tâi-lô 輸入支援（與 POJ 主要是 notation 轉換）。
+2. Multi-speaker reference adaptation（目前一次一個 ref；
+   **訓練端** 的「resume from a strong same-domain ckpt + add new
+   speaker on top」recipe 已在 r12b 驗證，runtime ref-cloning 仍是
+   single-speaker）。
+3. ~~Tâi-lô 輸入支援~~ — 2026-06-05 已完成，見
+   `../ORTHOGRAPHY_CONVENTION.md` 與 `poj_to_tailo.py`。
 4. 漢字輸入 pipeline。
 5. 更大的台語語料（影響最大）。
 
@@ -392,6 +551,7 @@ spread。
 GPT-SoVITS/
 ├── TAIWANESE.md                  ← English 版本
 ├── TAIWANESE.zh-tw.md            ← 你在這裡
+├── poj_to_tailo.py               ← POJ → Tâi-lô normalizer（idempotent；canonical, 2026-06-05）
 ├── sandhi_preprocessor.py        ← POJ 連變調 v1 (13-flag, refactored)
 ├── tw_inference/                 ← inference glue (CLI + Python API + web UI)
 │   ├── README.md

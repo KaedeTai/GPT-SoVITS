@@ -216,6 +216,149 @@ class ArpaFreezeCallback(Callback):
 # ---------------------------------------------------------------------------
 # weight_decay = 0 wrapper around the base LightningModule.
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Embedding-only freeze (v3, 2026-05-30): freeze EVERYTHING except a single
+# embedding row. Designed for the `--` enclitic row (idx 1033) experiment.
+# Mathematical guarantee: no parameter except `ar_text_embedding.word_embeddings.weight[target_row]`
+# can change between batches (snapshot-restored after every batch).
+# ---------------------------------------------------------------------------
+class EmbeddingOnlyFreezeCallback(Callback):
+    """Snapshot-restore every parameter except embedding row `target_row`.
+
+    Layer 1 — grad hooks: emb gradient zeroed for all rows != target_row;
+              every other parameter has its grad zeroed entirely.
+    Layer 2 — on_train_batch_end snapshot restore: emb rows != target_row
+              are restored from initial; all other params restored from initial.
+
+    Per-epoch logging columns (TSV):
+        epoch, wall_time, target_row_l2, target_row_max_diff,
+        non_target_row_max_diff (must be 0.0),
+        other_param_max_diff (must be 0.0)
+    """
+
+    EMB_PARAM_NAME = "model.ar_text_embedding.word_embeddings.weight"
+
+    def __init__(self, target_row: int, log_path: str):
+        super().__init__()
+        self.target_row = int(target_row)
+        self.log_path = log_path
+        self._hooks_attached = False
+        # Snapshots: CPU fp32 for diffs, on-device dtype for fast restore.
+        self._snap_cpu: dict[str, torch.Tensor] = {}
+        self._snap_dev: dict[str, torch.Tensor] = {}
+        with open(self.log_path, "w") as f:
+            f.write("epoch\twall_time\ttarget_row_l2\ttarget_row_max_diff"
+                    "\tnon_target_row_max_diff\tother_param_max_diff\n")
+
+    # ---- grad hook factories ----
+    def _emb_grad_hook(self, target_row: int):
+        def hook(grad: torch.Tensor):
+            new_g = torch.zeros_like(grad)
+            new_g[target_row] = grad[target_row]
+            return new_g
+        return hook
+
+    @staticmethod
+    def _zero_grad_hook(grad: torch.Tensor):
+        return torch.zeros_like(grad)
+
+    # ---- attach ----
+    def _attach(self, pl_module):
+        n_emb = 0
+        n_other = 0
+        for name, p in pl_module.named_parameters():
+            if not p.requires_grad:
+                continue
+            self._snap_cpu[name] = p.detach().clone().float().cpu()
+            self._snap_dev[name] = p.detach().clone()
+            if name == self.EMB_PARAM_NAME:
+                p.register_hook(self._emb_grad_hook(self.target_row))
+                n_emb += 1
+            else:
+                p.register_hook(self._zero_grad_hook)
+                n_other += 1
+        assert n_emb == 1, (
+            f"[EmbOnlyFreeze] could not find embedding param "
+            f"`{self.EMB_PARAM_NAME}` in pl_module.named_parameters(); "
+            f"got n_emb={n_emb}, n_other={n_other}"
+        )
+        self._hooks_attached = True
+        emb = self._snap_cpu[self.EMB_PARAM_NAME]
+        row_l2 = emb[self.target_row].norm().item()
+        print(
+            f"[EmbOnlyFreeze] attached: target_row={self.target_row} "
+            f"emb_shape={tuple(emb.shape)} other_params={n_other} "
+            f"initial_row_l2={row_l2:.6f}",
+            flush=True,
+        )
+
+    def on_train_start(self, trainer, pl_module):
+        if not self._hooks_attached:
+            self._attach(pl_module)
+
+    # ---- snapshot restore ----
+    def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
+        if not self._hooks_attached:
+            return
+        for name, p in pl_module.named_parameters():
+            if name not in self._snap_dev:
+                continue
+            snap = self._snap_dev[name]
+            if snap.device != p.device or snap.dtype != p.dtype:
+                snap = snap.to(device=p.device, dtype=p.dtype)
+                self._snap_dev[name] = snap
+            with torch.no_grad():
+                if name == self.EMB_PARAM_NAME:
+                    # Preserve just-updated row, restore the rest.
+                    saved = p.data[self.target_row].clone()
+                    p.data.copy_(snap)
+                    p.data[self.target_row] = saved
+                else:
+                    p.data.copy_(snap)
+
+    # ---- per-epoch metrics ----
+    def on_train_epoch_end(self, trainer, pl_module):
+        if not self._hooks_attached:
+            return
+        target_row_l2 = 0.0
+        target_row_max = 0.0
+        non_target_row_max = 0.0
+        other_param_max = 0.0
+        with torch.no_grad():
+            for name, p in pl_module.named_parameters():
+                if name not in self._snap_cpu:
+                    continue
+                p_cpu = p.detach().float().cpu()
+                snap = self._snap_cpu[name]
+                if name == self.EMB_PARAM_NAME:
+                    diff = (p_cpu - snap).abs()
+                    target_row_max = diff[self.target_row].max().item()
+                    target_row_l2 = p_cpu[self.target_row].norm().item()
+                    mask = torch.ones(p_cpu.shape[0], dtype=torch.bool)
+                    mask[self.target_row] = False
+                    non_target_row_max = diff[mask].max().item()
+                else:
+                    m = (p_cpu - snap).abs().max().item()
+                    if m > other_param_max:
+                        other_param_max = m
+        epoch = trainer.current_epoch
+        wall = time.strftime("%Y-%m-%dT%H:%M:%S")
+        line = (f"{epoch}\t{wall}\t{target_row_l2:.6e}"
+                f"\t{target_row_max:.6e}\t{non_target_row_max:.6e}"
+                f"\t{other_param_max:.6e}\n")
+        with open(self.log_path, "a") as f:
+            f.write(line)
+        status = "OK" if (non_target_row_max == 0.0 and other_param_max == 0.0) else "DRIFT"
+        print(
+            f"[EmbOnlyFreeze] epoch={epoch} target_row_l2={target_row_l2:.4e} "
+            f"target_row_max_diff={target_row_max:.3e} "
+            f"non_target_row_max={non_target_row_max:.3e} "
+            f"other_param_max={other_param_max:.3e} [{status}]",
+            flush=True,
+        )
+
+
 class Text2SemanticLightningModuleArpaFreeze(Text2SemanticLightningModule):
     """
     Same as the base module but asserts the optimizer is built with
@@ -379,6 +522,16 @@ def main(args):
 
     # Honour the freeze_arpa flag (default False)
     freeze_arpa = bool(config.get("train", {}).get("freeze_arpa", False))
+    embedding_only_freeze = bool(config.get("train", {}).get("embedding_only_freeze", False))
+    embedding_target_row = int(config.get("train", {}).get("embedding_target_row", 1033))
+    if embedding_only_freeze:
+        emb_log_path = str(output_dir / "embedding_only_freeze_metrics.tsv")
+        emb_cb = EmbeddingOnlyFreezeCallback(
+            target_row=embedding_target_row, log_path=emb_log_path)
+        callbacks.append(emb_cb)
+        print(f"[EmbOnlyFreeze] enabled — freezing ALL params except "
+              f"embedding row {embedding_target_row}; metrics → "
+              f"{emb_log_path}", flush=True)
     if freeze_arpa:
         log_path = str(output_dir / "arpa_freeze_metrics.tsv")
         arpa_cb = ArpaFreezeCallback(arpa_rows=ARPA_ROWS, log_path=log_path)

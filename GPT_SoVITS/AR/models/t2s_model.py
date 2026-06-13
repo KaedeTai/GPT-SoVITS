@@ -746,7 +746,7 @@ class Text2SemanticDecoder(nn.Module):
                         k_cache[i] = torch.index_select(k_cache[i], dim=0, index=reserved_idx_of_batch_for_y)
                         v_cache[i] = torch.index_select(v_cache[i], dim=0, index=reserved_idx_of_batch_for_y)
 
-            if (early_stop_num != -1 and (y.shape[1] - prefix_len) > early_stop_num) or idx == 1499:
+            if (early_stop_num != -1 and (y.shape[1] - prefix_len) > early_stop_num) or idx == 2999:
                 print("use early stop num:", early_stop_num)
                 stop = True
                 for i, batch_index in enumerate(batch_idx_map):
@@ -886,6 +886,34 @@ class Text2SemanticDecoder(nn.Module):
 
         token_counter = 0
         curr_ptr = prefix_len
+        # ---- S1 loop-guard (2026-06-09) -- fix AR-loop bug where model gets stuck cycling ----
+        # See t2s_model.py.bak.before-loop-debug for original. Env vars:
+        #   S1_LOOP_GUARD=0          disable
+        #   S1_RUN_MASK_THRESH=6     N consec same-token -> mask that token's logit -inf next step
+        #   S1_LOOP_KILL_RUN=15      N consec same-token -> force EOS
+        #   S1_LOOP_KILL_2GRAM=6     N cycles of 2-gram  -> force EOS
+        #   S1_LOOP_KILL_3GRAM=5     N cycles of 3-gram  -> force EOS
+        #   S1_DOM_WINDOW=40 S1_DOM_MAX=24      single token >= MAX of last WIN -> EOS
+        #   S1_DIV_WINDOW=40 S1_DIV_MAX_UNIQ=6  <= MAX_UNIQ distinct in last WIN -> EOS
+        #   S1_MIN_GEN_FOR_KILL=20   never trigger before this many gen steps
+        #   S1_DEBUG_LOG=/path       optional per-step debug log
+        import os as _os
+        _s1_loop_guard = _os.environ.get('S1_LOOP_GUARD', '1') != '0'
+        _s1_run_mask_thresh = int(_os.environ.get('S1_RUN_MASK_THRESH', '6'))
+        _s1_loop_kill_run = int(_os.environ.get('S1_LOOP_KILL_RUN', '15'))
+        _s1_loop_kill_2gram = int(_os.environ.get('S1_LOOP_KILL_2GRAM', '6'))
+        _s1_loop_kill_3gram = int(_os.environ.get('S1_LOOP_KILL_3GRAM', '5'))
+        _s1_dom_window = int(_os.environ.get('S1_DOM_WINDOW', '40'))
+        _s1_dom_max   = int(_os.environ.get('S1_DOM_MAX',   '24'))
+        _s1_div_window = int(_os.environ.get('S1_DIV_WINDOW', '40'))
+        _s1_div_max_uniq = int(_os.environ.get('S1_DIV_MAX_UNIQ', '6'))
+        _s1_min_gen_for_kill = int(_os.environ.get('S1_MIN_GEN_FOR_KILL', '20'))
+        _s1_dbg_path = _os.environ.get('S1_DEBUG_LOG')
+        _s1_dbg_f = open(_s1_dbg_path, 'a') if _s1_dbg_path else None
+        _s1_gen_tokens = []
+        if _s1_dbg_f:
+            _s1_dbg_f.write(f'# infer_panel_naive start prefix_len={prefix_len} top_k={top_k} top_p={top_p} '
+                            f'temperature={temperature} rep_pen={repetition_penalty} guard={_s1_loop_guard}\n')
         for idx in tqdm(range(1500)):
             token_counter+=1
             if xy_attn_mask is not None:
@@ -894,6 +922,13 @@ class Text2SemanticDecoder(nn.Module):
                 xy_dec, k_cache, v_cache = self.t2s_transformer.decode_next_token(xy_pos, k_cache, v_cache)
 
             logits = self.ar_predict_layer(xy_dec[:, -1])
+            # ---- RUN_MASK: force the model out of a degenerate same-token run ----
+            if _s1_loop_guard and idx >= _s1_min_gen_for_kill and len(_s1_gen_tokens) >= _s1_run_mask_thresh:
+                _tail = _s1_gen_tokens[-_s1_run_mask_thresh:]
+                if all(t == _tail[0] for t in _tail):
+                    logits[:, _tail[0]] = -float('inf')
+                    if _s1_dbg_f is not None:
+                        _s1_dbg_f.write(f'RUN_MASK step={idx} token={_tail[0]} run={_s1_run_mask_thresh}\n')
 
             if idx == 0:
                 xy_attn_mask = None
@@ -903,6 +938,54 @@ class Text2SemanticDecoder(nn.Module):
             samples = sample(
                 logits, y, top_k=top_k, top_p=top_p, repetition_penalty=repetition_penalty, temperature=temperature
             )[0]
+            # ---- S1 debug instrumentation (entropy, top-5) ----
+            if _s1_dbg_f is not None:
+                try:
+                    _row_logits = logits[0].detach().float()
+                    _probs = torch.softmax(_row_logits, dim=-1)
+                    _top_p_vals, _top_ids = _probs.topk(5)
+                    _safe = _probs.clamp_min(1e-12)
+                    _ent = float(-(_safe * _safe.log()).sum().item())
+                    _tid = int(samples[0,0].item())
+                    _top5 = [(int(_top_ids[i].item()), float(_top_p_vals[i].item())) for i in range(5)]
+                    _s1_dbg_f.write(f'step={idx} token={_tid} entropy={_ent:.3f} top5={_top5}\n')
+                except Exception as _e:
+                    _s1_dbg_f.write(f'step={idx} DBG_ERR {type(_e).__name__}: {_e}\n')
+            # ---- LOOP_KILL: 1/2/3-gram cycle, dominance, low-diversity -> force EOS ----
+            _s1_gen_tokens.append(int(samples[0,0].item()))
+            _force_eos = False; _kill_reason = None
+            if _s1_loop_guard and idx >= _s1_min_gen_for_kill:
+                if len(_s1_gen_tokens) >= _s1_loop_kill_run:
+                    _tail = _s1_gen_tokens[-_s1_loop_kill_run:]
+                    if all(t == _tail[0] for t in _tail):
+                        _force_eos = True; _kill_reason = f'1gram-run tok={_tail[0]} len={_s1_loop_kill_run}'
+                if not _force_eos and len(_s1_gen_tokens) >= 2 * _s1_loop_kill_2gram:
+                    _w = _s1_gen_tokens[-2 * _s1_loop_kill_2gram:]
+                    _pat = _w[:2]
+                    if _pat[0] != _pat[1] and all(_w[i:i+2] == _pat for i in range(0, len(_w), 2)):
+                        _force_eos = True; _kill_reason = f'2gram-cycle pat={_pat} cycles={_s1_loop_kill_2gram}'
+                if not _force_eos and len(_s1_gen_tokens) >= 3 * _s1_loop_kill_3gram:
+                    _w = _s1_gen_tokens[-3 * _s1_loop_kill_3gram:]
+                    _pat = _w[:3]
+                    if len(set(_pat)) >= 2 and all(_w[i:i+3] == _pat for i in range(0, len(_w), 3)):
+                        _force_eos = True; _kill_reason = f'3gram-cycle pat={_pat} cycles={_s1_loop_kill_3gram}'
+                if not _force_eos and len(_s1_gen_tokens) >= _s1_dom_window:
+                    _w = _s1_gen_tokens[-_s1_dom_window:]
+                    _counts = {}
+                    for _t in _w: _counts[_t] = _counts.get(_t, 0) + 1
+                    _mtok, _mc = max(_counts.items(), key=lambda kv: kv[1])
+                    if _mc >= _s1_dom_max:
+                        _force_eos = True; _kill_reason = f'dominance tok={_mtok} {_mc}/{_s1_dom_window}'
+                if not _force_eos and len(_s1_gen_tokens) >= _s1_div_window:
+                    _uw = _s1_gen_tokens[-_s1_div_window:]
+                    _u = len(set(_uw))
+                    if _u <= _s1_div_max_uniq:
+                        _force_eos = True; _kill_reason = f'low-div uniq={_u}/{_s1_div_window}'
+            if _force_eos:
+                if _s1_dbg_f is not None:
+                    _s1_dbg_f.write(f'LOOP_KILL_FORCE_EOS step={idx} reason={_kill_reason}\n')
+                samples = samples.clone()
+                samples[0,0] = self.EOS
 
             y = torch.concat([y, samples], dim=1)
 
@@ -956,6 +1039,10 @@ class Text2SemanticDecoder(nn.Module):
 
 
 
+        if _s1_dbg_f is not None:
+            _s1_dbg_f.write(f'# infer_panel_naive end y_len={y.shape[1]} prefix_len={prefix_len} generated={y.shape[1]-prefix_len}\n')
+            try: _s1_dbg_f.close()
+            except Exception: pass
         if not streaming_mode:
             if ref_free:
                 yield y, 0

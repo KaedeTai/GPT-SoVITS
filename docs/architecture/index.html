@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPT-SoVITS Architecture — A First-Principles Guide (TW edition)</title>
+<style>
+:root{
+  --bg:#fbfaf7;
+  --fg:#1d1c19;
+  --muted:#6b665c;
+  --rule:#e6e2d8;
+  --accent:#2b6cb0;
+  --accent2:#c05621;
+  --flow:#2f855a;
+  --warn:#b7791f;
+  --bad:#9b2c2c;
+  --code-bg:#f3efe6;
+  --code-fg:#1a1817;
+  --keyword:#7c2d12;
+  --string:#2f6f3a;
+  --number:#7d2a8a;
+  --comment:#8a8475;
+  --func:#0b528c;
+  --link:#1a5fa3;
+  --pill-zh:#3182ce;
+  --pill-tw:#dd6b20;
+  --pill-en:#319795;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC","Noto Sans CJK TC",sans-serif;
+  font-size:17px;line-height:1.65}
+body{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav.toc{
+  position:sticky;top:0;align-self:start;height:100vh;overflow:auto;
+  padding:24px 18px;border-right:1px solid var(--rule);background:#f4f0e6;
+  font-size:14px}
+nav.toc h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 12px 0}
+nav.toc ol{list-style:none;padding:0;margin:0;counter-reset:s}
+nav.toc li{margin:6px 0;counter-increment:s}
+nav.toc a{color:var(--fg);text-decoration:none;display:block;padding:3px 6px;border-radius:4px}
+nav.toc a:hover{background:#e7e1d2}
+nav.toc a:before{content:counter(s) ". ";color:var(--muted)}
+nav.toc .sub{margin-left:14px;font-size:13px;color:var(--muted)}
+nav.toc .sub a:before{content:""}
+main{padding:48px 56px;max-width:920px}
+header.title{margin-bottom:32px;padding-bottom:18px;border-bottom:1px solid var(--rule)}
+header.title h1{font-size:34px;line-height:1.18;margin:0 0 8px 0;letter-spacing:-.01em}
+header.title .sub{color:var(--muted);font-size:16px}
+header.title .meta{margin-top:14px;font-size:13px;color:var(--muted)}
+h2{font-size:26px;margin:48px 0 6px 0;line-height:1.2;letter-spacing:-.005em}
+h2 .num{color:var(--muted);margin-right:6px;font-variant-numeric:tabular-nums}
+h2 + .sub{color:var(--muted);margin:0 0 16px 0;font-size:15px;font-style:italic}
+h3{font-size:19px;margin:32px 0 8px 0;color:#2a261e}
+h4{font-size:16px;margin:22px 0 6px 0;color:#3d362a;text-transform:uppercase;letter-spacing:.05em}
+p{margin:10px 0}
+a{color:var(--link)}
+code{background:var(--code-bg);padding:1px 6px;border-radius:3px;
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:.92em;color:var(--code-fg)}
+pre{background:var(--code-bg);padding:14px 16px;border-radius:6px;overflow-x:auto;
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;line-height:1.55;
+  border:1px solid var(--rule)}
+pre code{background:transparent;padding:0}
+.k{color:var(--keyword);font-weight:600}
+.s{color:var(--string)}
+.n{color:var(--number)}
+.c{color:var(--comment);font-style:italic}
+.f{color:var(--func)}
+.cite{font-family:"SF Mono",Menlo,monospace;font-size:.88em;color:var(--muted);
+  background:#eee8d8;padding:1px 5px;border-radius:3px}
+.cite a{color:var(--link);text-decoration:none}
+.callout{background:#f4ebd3;border-left:4px solid var(--warn);
+  padding:14px 18px;margin:18px 0;border-radius:0 6px 6px 0}
+.callout.bug{background:#fbe7e6;border-left-color:var(--bad)}
+.callout.insight{background:#e3eef9;border-left-color:var(--accent)}
+.callout.note{background:#e6f1e7;border-left-color:var(--flow)}
+.callout h4{margin-top:0}
+figure{margin:20px 0;text-align:center}
+figure svg{max-width:100%;height:auto;display:block;margin:0 auto;
+  background:#fff;border:1px solid var(--rule);border-radius:6px;padding:16px}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;font-style:italic}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}
+table th,table td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+table th{background:#eee8d8;font-weight:600}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;
+  font-weight:600;color:#fff;vertical-align:middle;margin:0 2px}
+.pill.s1{background:var(--accent)}
+.pill.s2{background:var(--accent2)}
+.pill.flow{background:var(--flow)}
+.pill.tw{background:var(--pill-tw)}
+.pill.zh{background:var(--pill-zh)}
+.pill.en{background:var(--pill-en)}
+audio{display:block;margin:8px 0;width:100%;max-width:520px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:900px){
+  body{grid-template-columns:1fr}
+  nav.toc{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--rule)}
+  main{padding:32px 24px}
+  .grid2{grid-template-columns:1fr}
+}
+hr.section{border:none;border-top:1px dashed var(--rule);margin:48px 0}
+.tone{font-variant:small-caps}
+.hl-s1{color:var(--accent);font-weight:600}
+.hl-s2{color:var(--accent2);font-weight:600}
+.hl-flow{color:var(--flow);font-weight:600}
+.eq{font-family:"SF Mono",Menlo,monospace;background:#f6f1e1;
+  padding:6px 12px;border-radius:4px;display:inline-block;margin:4px 0}
+.footer{margin:64px 0 24px 0;padding-top:18px;border-top:1px solid var(--rule);
+  color:var(--muted);font-size:13px}
+.lang-switch{position:absolute;top:18px;right:24px;font-size:13px;
+  background:#eee8d8;border:1px solid var(--rule);border-radius:14px;
+  padding:4px 10px;color:var(--muted);z-index:10}
+.lang-switch a{color:var(--link);text-decoration:none;font-weight:600}
+.lang-switch .cur{color:var(--fg);font-weight:700}
+.lang-switch .sep{color:var(--rule);margin:0 6px}
+@media (max-width:900px){.lang-switch{position:static;display:inline-block;margin-bottom:12px}}
+</style>
+</head>
+<body>
+
+<nav class="toc">
+<h2>Contents</h2>
+<a href="#s0" style="display:block;padding:3px 6px;color:var(--accent);font-weight:600;text-decoration:none;margin-bottom:8px;border-bottom:1px dotted var(--rule)">0. Background — ML / TTS primer</a>
+<ol>
+  <li><a href="#s1">Overview &amp; philosophy</a></li>
+  <li><a href="#s2">The semantic token bridge</a></li>
+  <li><a href="#s3">S1: the AR GPT (text → tokens)</a></li>
+  <li><a href="#s4">S2: SoVITS (tokens → wave)</a></li>
+  <li><a href="#s5">Training pipeline</a></li>
+  <li><a href="#s6">Inference pipeline</a></li>
+  <li><a href="#s7">TW specialization</a></li>
+  <li><a href="#s8">Evaluation methodology</a></li>
+  <li><a href="#s9">Broken / WIP / future</a></li>
+</ol>
+<div class="sub" style="margin-top:24px">
+  <a href="../../blog/TW_TTS_journey.md">▸ TW journey blog</a><br>
+  <a href="../../TAIWANESE.md">▸ TAIWANESE.md</a>
+</div>
+</nav>
+
+<main>
+
+<div class="lang-switch"><span class="cur">EN</span><span class="sep">|</span><a href="index.zh-tw.html">zh-tw</a></div>
+
+<header class="title">
+<h1>GPT-SoVITS Architecture — A First-Principles Guide</h1>
+<div class="sub">Two-stage neural TTS as it really works in this repo — annotated for the Taiwanese (Tâi-gí) production stack, with citations into <code>~/tts/GPT-SoVITS/</code>.</div>
+<div class="meta">Edition: TW production (r4 e15 S2 + arm_A e15 trilingual S1 + sandhi v1 + ref-001). Reading time ≈ 45–60 min including the background primer. All architecture claims are backed by <span class="cite">path:line</span> references into the actual code.</div>
+</header>
+
+<section id="s0">
+<h2><span class="num">0.</span> Background — a primer on ML and TTS</h2>
+<p class="sub">If you can already explain what GPT, BERT, HuBERT, attention, autoregressive sampling, RVQ codebooks, GANs, and normalizing flows are, skip to §1. Otherwise: read this first. The rest of the document assumes these concepts.</p>
+
+<h3>0.1 — Models, tokens, embeddings, vocabularies</h3>
+
+<p>A <strong>neural network model</strong> is a long chain of differentiable math operations with many learnable parameters (numbers — weights). Training adjusts those parameters by feeding inputs, computing how wrong the output is (the <em>loss</em>), and nudging every parameter in the direction that would have made the loss smaller (this is what "gradient descent" means).</p>
+
+<p>Modern language and speech models don't work on raw characters or raw audio samples. They first chop the input into <strong>tokens</strong> — small discrete units. For text models, tokens are usually sub-word pieces or phonemes. For audio models in this codebase, tokens are <em>codebook indices</em> (we'll get to those). The set of all possible tokens is the <strong>vocabulary</strong> (e.g., this codebase has 1033 phoneme tokens after the TW extension).</p>
+
+<p>Each token in the vocabulary gets a learnable <strong>embedding</strong> — a vector of floating-point numbers (here, 512 of them). You can picture the embedding table as a giant spreadsheet: one row per token, 512 columns. Training updates the rows so that tokens with similar meanings end up with similar vectors. The first thing any transformer does with an input token sequence is look up these rows.</p>
+
+<p class="eq">vocabulary (1033 tokens) → embedding table (1033 × 512 floats) → vector per token</p>
+
+<h3>0.2 — The transformer architecture, in one minute</h3>
+
+<p>A <strong>transformer</strong> is a stack of identical layers (e.g., 24 layers in S1). Each layer does two operations, with residual connections wrapping each:</p>
+
+<ol>
+  <li><strong>Self-attention.</strong> For each token position, the model computes a weighted average of <em>all other positions' embeddings</em>. The weights are learned softmax scores that ask "how relevant is position j to position i?" This is the operation that lets the model "look at" relevant context — e.g., when generating the next semantic token, attend back to the phoneme that's currently being spoken.</li>
+  <li><strong>Feed-forward (MLP).</strong> Each position independently passes through a small fully-connected network with one hidden layer (width 2048 in S1).</li>
+</ol>
+
+<p><strong>Multi-head attention</strong> = the model does the attention computation N times in parallel (16 heads in S1), each with different learned projections, then concatenates and projects back. Intuition: different heads can learn to attend to different relations (one head for "the most recent vowel", another for "the syllable boundary 3 tokens back", and so on).</p>
+
+<p>The architecture was introduced in "Attention Is All You Need" (Vaswani et al. 2017) and is the foundation of essentially every modern large language model.</p>
+
+<h3>0.3 — GPT vs BERT — the encoder/decoder distinction</h3>
+
+<p>Transformers come in two flavors, distinguished by what each token is allowed to attend to:</p>
+
+<table>
+<thead><tr><th>Variant</th><th>Attention mask</th><th>Trained how</th><th>Good for</th><th>Examples</th></tr></thead>
+<tbody>
+<tr><td><strong>Encoder</strong> (bidirectional)</td><td>each token attends to every other token, including future positions</td><td>masked-token prediction (mask out 15% of input, predict)</td><td>understanding: classification, embeddings, finding spans</td><td>BERT, RoBERTa, HuBERT</td></tr>
+<tr><td><strong>Decoder</strong> (causal / autoregressive)</td><td>each token can only attend to <em>previous</em> positions</td><td>next-token prediction (given tokens 1..N, predict N+1)</td><td>generation: text, code, audio</td><td>GPT, LLaMA, Claude</td></tr>
+</tbody>
+</table>
+
+<p><strong>BERT</strong> = Bidirectional Encoder Representations from Transformers (Devlin et al. 2018). It's an encoder transformer trained on text by hiding random words and asking the model to fill them in. The result: rich contextual representations of every word, conditioned on the whole sentence. BERT itself doesn't generate — it produces a vector per input token, used by downstream tasks.</p>
+
+<p><strong>GPT</strong> = Generative Pre-trained Transformer (Radford et al. 2018+). It's a decoder transformer trained on text by next-token prediction. The result: the model can <em>generate</em> text one token at a time. ChatGPT, Claude, all modern chatbots are descendants of this.</p>
+
+<p><strong>How they show up in this codebase:</strong></p>
+<ul>
+  <li><strong>S1 is GPT-style</strong> — a decoder-only transformer that, given phonemes + a reference, generates semantic tokens one at a time. The "GPT" in "GPT-SoVITS" refers to exactly this.</li>
+  <li><strong>BERT shows up as an auxiliary input to S1</strong> — the model takes the input text, runs it through a pretrained Chinese-BERT, extracts a 1024-dim contextual vector per token, projects to 512-d, and adds it to its own phoneme embedding. The BERT features carry contextual / prosodic signal that raw phoneme IDs don't.</li>
+  <li><strong>HuBERT is also encoder-style</strong> — the speech equivalent of BERT (next subsection).</li>
+</ul>
+
+<h3>0.4 — HuBERT and self-supervised speech models</h3>
+
+<p><strong>HuBERT</strong> = Hidden-Unit BERT (Hsu et al. 2021). It's a transformer encoder trained on raw audio, not text. Architecturally similar to BERT, but the input is audio frames (after a small CNN front-end that compresses raw samples to 50 Hz), and the training objective is to predict cluster IDs derived from offline k-means on a previous iteration's features. No transcripts needed — this is <strong>self-supervised learning</strong>.</p>
+
+<p>The result: HuBERT outputs a 768-dim vector per ~20 ms audio frame. Crucially, those vectors <em>cluster by phonetic content</em> (vowel vs plosive vs fricative, etc.) without ever being told what a phoneme is. The model figured it out from millions of hours of unlabeled audio.</p>
+
+<p>In this codebase, the cnhubert front-end (<span class="cite">feature_extractor/cnhubert.py</span>) extracts these 768-dim vectors from any input audio. The vectors then go into an RVQ codebook (next subsection) to become the discrete semantic tokens that S1 generates.</p>
+
+<div class="callout note">
+<h4>Why HuBERT trained on Mandarin works on Taiwanese</h4>
+<p>This is the empirical miracle that makes the whole Taiwanese extension possible. HuBERT learns phonetic <em>categories</em> (the shape of a glottal stop, the shape of an unvoiced sibilant), not language-specific symbols. Taiwanese and Mandarin share most of their underlying phonetic categories — the differences are in which combinations are legal and how tones map to acoustic patterns. So even though HuBERT never saw Taiwanese during pretraining, its codebook covers the relevant acoustic territory just fine. See §2 for the full unpacking.</p>
+</div>
+
+<h3>0.5 — Autoregressive vs non-autoregressive generation</h3>
+
+<p><strong>Autoregressive (AR):</strong> generate one element at a time, each conditioned on all previous ones. Slow at inference (you can't parallelize over the time axis — token N+1 depends on N), but each step has access to the full generation history. Most LLMs (GPT, Claude, LLaMA) are AR.</p>
+
+<p><strong>Non-autoregressive (NAR):</strong> generate all output elements in parallel, conditioned only on some encoded representation of the input. Fast at inference (one forward pass), but harder to model fine-grained dependencies between output positions.</p>
+
+<p>This codebase splits the problem: <strong>S1 is AR</strong> (slow but smart — picks which semantic tokens to emit), <strong>S2 is NAR</strong> (fast — turns those tokens into a waveform in one pass). The split is the central engineering decision. See §1.</p>
+
+<h3>0.6 — Vector quantization (VQ) and codebooks</h3>
+
+<p>A <strong>codebook</strong> is a fixed-size set of vectors — e.g., 1024 vectors, each 768-dim. <strong>Vector quantization (VQ)</strong> takes an input vector and replaces it with the index (an integer) of the nearest codebook entry. The continuous vector is gone; what remains is a single integer that points into the codebook.</p>
+
+<p class="eq">continuous 768-d vector  →  nearest of 1024 codebook entries  →  one integer in [0, 1024)</p>
+
+<p>This is how a continuous signal (audio features) becomes a discrete sequence (integers) that a language model can handle. The codebook itself is learned during training — the entries drift to cover the regions of input space that actually appear.</p>
+
+<p><strong>Residual VQ (RVQ)</strong> does it in multiple stages: quantize once, take the residual (original − quantized vector), quantize the residual with a second codebook, and so on. More stages = finer reconstruction. This codebase uses <code>n_q=1</code> — a single VQ stage. That's the simplest possible setup, and it works because S2 doesn't need pixel-perfect reconstruction (it has a GAN to clean up the high frequencies).</p>
+
+<h3>0.7 — Mel-spectrograms, GANs, normalizing flows, and VITS</h3>
+
+<p>S2 mixes several ideas. Quick definitions:</p>
+
+<p><strong>Mel-spectrogram</strong> is a 2-D representation of audio: time on one axis, frequency bins on the other, with the frequency bins spaced on the <em>mel scale</em> (perceptually uniform — more bins at low frequencies where human ears resolve pitch finely). A standard intermediate representation in audio ML — easier for models to work with than raw samples.</p>
+
+<p><strong>GAN</strong> = Generative Adversarial Network (Goodfellow et al. 2014). Two models trained against each other. The <strong>generator</strong> produces fake samples (here: audio waveforms). The <strong>discriminator</strong> tries to distinguish real from fake. The generator's loss is "fool the discriminator". At convergence the generator's output is indistinguishable from real data. <strong>HiFi-GAN</strong> (Kong et al. 2020) is a specific GAN architecture for converting acoustic features to waveforms; S2's decoder is HiFi-GAN-style.</p>
+
+<p><strong>Normalizing flow</strong> = a stack of invertible mathematical transformations. Lets you map between a complex probability distribution and a simple Gaussian in both directions, using the same weights. Useful when you want to sample from a complex distribution but only have a Gaussian to start from. The "Glow-style coupling" in §4 refers to a specific flow architecture.</p>
+
+<p><strong>KL divergence</strong> (Kullback–Leibler) is a measure of how different two probability distributions are. Asymmetric: KL(p ‖ q) ≠ KL(q ‖ p) in general. Used here as the loss term that aligns the posterior distribution (computed from real audio) with the prior distribution (computed from text). Forcing those to match means we can sample from the prior at inference and still get something realistic.</p>
+
+<p><strong>VITS</strong> = Variational Inference for end-to-end TTS (Kim &amp; Kim 2021). The architectural template S2 descends from. Combines: a posterior encoder (sees real audio → produces latents), a prior network (sees text → produces target latent distribution), a normalizing flow (aligns posterior and prior), and a GAN-trained decoder (latents → waveform). The whole thing trains end-to-end.</p>
+
+<h3>0.8 — Phonemes and g2p</h3>
+
+<p>A <strong>phoneme</strong> is the smallest unit of sound that distinguishes meaning in a language. English /p/ and /b/ are different phonemes because "pat" and "bat" mean different things. Mandarin's third tone vs first tone on the syllable "ma" are tonal phonemes — different words.</p>
+
+<p><strong>g2p</strong> = grapheme-to-phoneme. The process of turning written characters (graphemes) into phoneme sequences. For Mandarin in this codebase, that means decomposing each character into pinyin initial + final + tone. For Taiwanese, decomposing each POJ syllable into initial + nucleus + coda + tone. The g2p front-end (<span class="cite">text/taiwanese.py</span> for TW) is the bridge between human-typed text and the model's vocabulary.</p>
+
+<h3>0.9 — Fine-tuning vs training from scratch</h3>
+
+<p><strong>Training from scratch</strong> = start with random weights, train on a large corpus until the model learns its task. Expensive — requires huge datasets and compute. A typical large LLM training run costs millions of dollars.</p>
+
+<p><strong>Fine-tuning</strong> = start with a model that has already been pre-trained on a large general corpus, and continue training it on a smaller, domain-specific corpus. The model keeps its general knowledge from pre-training but adapts to the new domain. Far cheaper. Almost everything in this project is fine-tuning, not training from scratch.</p>
+
+<p>Specifically: the upstream <code>s1v3.ckpt</code> and <code>s2Gv2Pro.pth</code> were trained by the GPT-SoVITS authors on a large multilingual corpus. The user downloaded those and fine-tuned them on a ~16-hour Taiwanese corpus to produce the TW production checkpoints.</p>
+
+<h3>0.10 — Quick reference: dimensions and rates you'll see throughout</h3>
+
+<table>
+<thead><tr><th>Quantity</th><th>Value</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Sampling rate (output)</td><td>32 kHz</td><td>= 32 000 audio samples per second. S2 generates audio at this rate.</td></tr>
+<tr><td>Sampling rate (HuBERT input)</td><td>16 kHz</td><td>Half of 32 kHz. The cnhubert front-end resamples its input down.</td></tr>
+<tr><td>HuBERT frame rate</td><td>50 Hz</td><td>One 768-d feature vector per 20 ms of 16 kHz audio.</td></tr>
+<tr><td>Semantic token rate</td><td>25 Hz</td><td>HuBERT 50 Hz halved by a stride-2 conv before quantization. One token per 40 ms of audio.</td></tr>
+<tr><td>S2 hop length</td><td>640 samples</td><td>32000 / 640 = 50 Hz mel-frame rate. Internal to S2's flow + decoder.</td></tr>
+<tr><td>HuBERT hidden dim</td><td>768</td><td>The size of each speech feature vector.</td></tr>
+<tr><td>S1 hidden dim</td><td>512</td><td>Smaller than HuBERT — S1 is a small AR model.</td></tr>
+<tr><td>S1 layers / heads</td><td>24 / 16</td><td>Deep but narrow; ~80M parameters total.</td></tr>
+<tr><td>RVQ vocab size</td><td>1024 + 1 EOS</td><td>The semantic token vocabulary S1 generates over.</td></tr>
+<tr><td>Phoneme vocab size (TW)</td><td>1033 = 732 + 301</td><td>732 zh phonemes + 301 TW phonemes appended.</td></tr>
+<tr><td>BERT output dim</td><td>1024</td><td>Chinese-BERT hidden dim. Projected to 512 before adding into S1.</td></tr>
+<tr><td>1 semantic token =</td><td>~40 ms of audio</td><td>= 1280 samples at 32 kHz. So 1 s of audio ≈ 25 tokens; 5 s ≈ 125 tokens.</td></tr>
+</tbody>
+</table>
+
+<div class="callout insight">
+<h4>If you only remember 4 things from this section</h4>
+<ol>
+  <li><strong>GPT generates one token at a time (autoregressive).</strong> BERT reads bidirectionally and produces features per input position but doesn't generate.</li>
+  <li><strong>HuBERT is BERT for audio.</strong> Self-supervised, language-agnostic at the phonetic level, outputs 768-dim features per audio frame.</li>
+  <li><strong>A codebook turns continuous vectors into discrete integers.</strong> RVQ with n_q=1 in this repo: every 40 ms of audio becomes one integer in [0, 1024).</li>
+  <li><strong>S1 picks which tokens to emit; S2 renders tokens to audio.</strong> If something sounds wrong, ask "which one is at fault" first — that question structures every debugging step in this project.</li>
+</ol>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s1">
+<h2><span class="num">1.</span> Overview &amp; philosophy</h2>
+<p class="sub">Why two stages beats one, for the data scales most non-megacorp practitioners actually have.</p>
+
+<p><strong>GPT-SoVITS</strong> is a two-stage neural text-to-speech system, originally released by <em>RVC-Boss</em> and a community of contributors on GitHub (<a href="https://github.com/RVC-Boss/GPT-SoVITS">RVC-Boss/GPT-SoVITS</a>, MIT-licensed). It descends conceptually from VALL-E (Microsoft, 2023) and SoVITS (a community VITS variant), and its defining architectural commitment is splitting speech synthesis into two cleanly separated stages connected by a single discrete bottleneck:</p>
+
+<p class="eq">text → <span class="hl-s1">S1 (autoregressive GPT)</span> → semantic tokens → <span class="hl-s2">S2 (non-autoregressive vocoder)</span> → waveform</p>
+
+<p>The <span class="hl-s1">first stage (S1)</span> is a small decoder-only transformer that consumes phoneme IDs plus BERT-encoded text and emits a sequence of <em>semantic codebook indices</em> — one per ~40 ms of audio. The <span class="hl-s2">second stage (S2)</span> is a non-autoregressive VITS-style flow + GAN vocoder that takes those discrete tokens plus a reference clip and produces a 32 kHz waveform. Inference is one pass through each; training is two separate runs against two separate loss objectives.</p>
+
+<p>The reason this matters — and the reason the user spent six months on this codebase rather than something fancier — is in the next paragraph.</p>
+
+<h3>Why two stages beats one (the lived experience)</h3>
+
+<p>For most TTS practitioners with a corpus &lt; 100 hours and a target language outside English / Mandarin, the dominant cost is <em>not</em> waveform quality. It is <em>cross-lingual extension</em>: adding a new phoneme set to a pretrained model without destroying what it already knows. Two-stage architectures with a discrete bottleneck make this dramatically easier than single-stage character-level models:</p>
+
+<ul>
+  <li><strong>Small S1, large S2.</strong> S1 fine-tunes fast (hours on a laptop) and is the only place new vocab rows have to "land". The big vocoder S2 stays effectively frozen during S1 retrains. <span class="cite">configs/s1longer.yaml — n_layer=24, hidden_dim=512</span></li>
+  <li><strong>Discrete intermediate.</strong> S1 emits codebook indices. S2 already speaks codebook-index. Adding new <em>input</em> phoneme tokens to S1 doesn't require S2 to learn new <em>output</em> continuous directions.</li>
+  <li><strong>Per-syllable atomic tokens.</strong> One Taiwanese syllable is one token (<code>tw_p</code> + <code>tw_a</code> + <code>tw_T2</code>). No "decompose into letters and let the model figure out phonology" — the phonology is baked into the tokenization. <span class="cite">text/taiwanese.py:98</span></li>
+</ul>
+
+<p>The user came to this realization by failure. Twelve attempts to port the Taiwanese pipeline to F5-TTS — a single-stage flow-matching DiT model — all failed (<a href="../../../_f5_tts_tw_POSTMORTEM.md">postmortem</a>). The root cause: new vocabulary rows are random-Gaussian at initialization, <em>nearly orthogonal</em> (cos-sim ≈ 0.044) to the trained DiT input manifold. Freezing the DiT means it projects orthogonal inputs to zero (no learning). Unfreezing means the attention/FFN weights drift to accommodate the new rows and the existing English/Mandarin priors collapse (catastrophic forgetting). There is no in-between for character-level single-stage models at the corpus sizes most of us have. GPT-SoVITS sidesteps the whole problem because S1 is small (easily fine-tuned), and its output is discrete tokens that S2 already knows how to consume.</p>
+
+<figure>
+<svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg" aria-label="Two-stage architecture overview">
+  <defs>
+    <marker id="ar" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+    <marker id="ar2" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#6b665c"/>
+    </marker>
+  </defs>
+  <rect x="20" y="140" width="120" height="60" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="80" y="170" text-anchor="middle" font-size="14" font-weight="600">POJ text</text>
+  <text x="80" y="190" text-anchor="middle" font-size="11" fill="#6b665c">"Lí tsia&#803;h-pá--bē?"</text>
+  <rect x="170" y="140" width="120" height="60" rx="6" fill="#fff" stroke="#6b665c"/>
+  <text x="230" y="168" text-anchor="middle" font-size="13" font-weight="600">g2p + sandhi</text>
+  <text x="230" y="188" text-anchor="middle" font-size="11" fill="#6b665c">taiwanese.py</text>
+  <text x="320" y="135" text-anchor="middle" font-size="11" fill="#6b665c">phoneme IDs</text>
+  <text x="320" y="148" text-anchor="middle" font-size="11" fill="#6b665c">(1033-vocab)</text>
+  <rect x="340" y="120" width="180" height="100" rx="8" fill="#e3eef9" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="430" y="148" text-anchor="middle" font-size="16" font-weight="700" fill="#2b6cb0">S1 — GPT</text>
+  <text x="430" y="168" text-anchor="middle" font-size="12" fill="#1a3a52">24 layers, hidden 512</text>
+  <text x="430" y="184" text-anchor="middle" font-size="12" fill="#1a3a52">autoregressive</text>
+  <text x="430" y="202" text-anchor="middle" font-size="11" fill="#6b665c">text → semantic tokens</text>
+  <text x="555" y="135" text-anchor="middle" font-size="11" fill="#6b665c">semantic tokens</text>
+  <text x="555" y="148" text-anchor="middle" font-size="11" fill="#6b665c">(1025-vocab, RVQ)</text>
+  <rect x="580" y="120" width="180" height="100" rx="8" fill="#fdebd0" stroke="#c05621" stroke-width="2"/>
+  <text x="670" y="148" text-anchor="middle" font-size="16" font-weight="700" fill="#c05621">S2 — SoVITS</text>
+  <text x="670" y="168" text-anchor="middle" font-size="12" fill="#5a2d10">v2Pro vocoder</text>
+  <text x="670" y="184" text-anchor="middle" font-size="12" fill="#5a2d10">flow + GAN</text>
+  <text x="670" y="202" text-anchor="middle" font-size="11" fill="#6b665c">tokens + ref → wave</text>
+  <rect x="790" y="140" width="80" height="60" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="830" y="170" text-anchor="middle" font-size="14" font-weight="600">32 kHz wav</text>
+  <line x1="140" y1="170" x2="170" y2="170" stroke="#2f855a" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="290" y1="170" x2="340" y2="170" stroke="#2f855a" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="520" y1="170" x2="580" y2="170" stroke="#2f855a" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="760" y1="170" x2="790" y2="170" stroke="#2f855a" stroke-width="2" marker-end="url(#ar)"/>
+  <rect x="540" y="270" width="170" height="50" rx="6" fill="#fff" stroke="#6b665c"/>
+  <text x="625" y="292" text-anchor="middle" font-size="12" font-weight="600">reference wav (3–10 s)</text>
+  <text x="625" y="308" text-anchor="middle" font-size="11" fill="#6b665c">cnhubert + sv embedding</text>
+  <line x1="625" y1="270" x2="640" y2="220" stroke="#6b665c" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ar2)"/>
+  <rect x="170" y="50" width="120" height="40" rx="6" fill="#fff" stroke="#6b665c"/>
+  <text x="230" y="76" text-anchor="middle" font-size="12" font-weight="600">BERT features</text>
+  <line x1="290" y1="90" x2="420" y2="120" stroke="#6b665c" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ar2)"/>
+  <text x="20" y="350" font-size="11" fill="#6b665c">
+    <tspan fill="#2b6cb0" font-weight="700">▮ S1 blue</tspan>
+    <tspan fill="#c05621" font-weight="700" dx="20">▮ S2 orange</tspan>
+    <tspan fill="#2f855a" font-weight="700" dx="20">→ data flow</tspan>
+    <tspan dx="20">--- conditioning</tspan>
+  </text>
+</svg>
+<figcaption>Figure 1.1 — High-level dataflow. Color coding is consistent throughout this document: S1 in blue, S2 in orange, primary data flow in green.</figcaption>
+</figure>
+
+<div class="callout insight">
+<h4>The single insight to remember</h4>
+<p>The boundary between S1 and S2 is the <strong>RVQ codebook</strong>: a discrete vocabulary of 1024 entries (<code>vocab_size = 1024 + 1</code> including EOS, <span class="cite">AR/models/t2s_model.py:31, configs/s1longer.yaml:19</span>). S1's job is to <em>pick the right token sequence</em>. S2's job is to <em>render whatever tokens it gets</em>. If you hear wrong tones, suspect S1. If you hear breathy / muddy audio, suspect S2. Six months of misdiagnosis are encoded in that sentence.</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s2">
+<h2><span class="num">2.</span> The semantic token bridge</h2>
+<p class="sub">What semantic tokens actually <em>are</em>, and why a Mandarin-trained codebook works for Hokkien.</p>
+
+<p>The single most underappreciated component of GPT-SoVITS is the discrete bottleneck between S1 and S2. Everything else in the architecture is a relatively standard combination of transformers (S1) and VITS-style flow + GAN (S2). The codebook is the load-bearing engineering decision.</p>
+
+<h3>What it is, mechanically</h3>
+
+<p>Take a waveform. Resample it to 16 kHz. Pass it through <strong>Chinese HuBERT</strong> — a Transformers-based <code>HubertModel</code> from the <code>TencentGameMate</code>-derived family — and read out the last hidden state at every frame. Each frame is a 768-dimensional continuous vector. <span class="cite">feature_extractor/cnhubert.py:11-37</span></p>
+
+<pre><code><span class="k">from</span> transformers <span class="k">import</span> Wav2Vec2FeatureExtractor, HubertModel
+
+<span class="k">class</span> <span class="f">CNHubert</span>(nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, x):
+        input_values = self.feature_extractor(x, return_tensors=<span class="s">"pt"</span>,
+                                              sampling_rate=<span class="n">16000</span>).input_values.to(x.device)
+        feats = self.model(input_values)[<span class="s">"last_hidden_state"</span>]
+        <span class="k">return</span> feats   <span class="c"># [B, T, 768]</span>
+</code></pre>
+
+<p>Those continuous features are then quantized through a <strong>residual vector quantizer (RVQ)</strong> with <code>n_q=1</code> level and <code>bins=1024</code> codebook entries. The output is, for every ~40 ms of audio, a single integer in <code>[0, 1024)</code>. <span class="cite">module/models.py:929 — ResidualVectorQuantizer(dimension=768, n_q=1, bins=1024)</span></p>
+
+<pre><code><span class="c"># module/models.py L929 — inside SynthesizerTrn.__init__</span>
+self.quantizer = ResidualVectorQuantizer(dimension=ssl_dim, n_q=<span class="n">1</span>, bins=<span class="n">1024</span>)
+self.freeze_quantizer = freeze_quantizer   <span class="c"># default True in v2Pro config</span>
+</code></pre>
+
+<p>"Frame rate" here is a quirk worth noting. HuBERT runs at 50 Hz (one feature vector per 20 ms). The code optionally interleaves a stride-2 1-D convolution (<code>self.ssl_proj</code>) before the quantizer to halve the rate to 25 Hz, controlled by the <code>semantic_frame_rate</code> config. The v2Pro config uses <code>"25hz"</code>. <span class="cite">configs/s2v2Pro.json — "semantic_frame_rate": "25hz"</span> / <span class="cite">module/models.py:920-930</span></p>
+
+<p>So one second of speech becomes 25 integers. A typical 5-second sentence is ~125 tokens. Easy for a small AR transformer to model.</p>
+
+<h3>Why discrete tokens beat raw mel</h3>
+
+<p>An older generation of TTS systems (Tacotron, FastSpeech) used continuous mel-spectrograms as the bridge between an AR text-to-spec network and a vocoder. Discrete semantic tokens are strictly better for the GPT-SoVITS use case for three reasons:</p>
+
+<ol>
+  <li><strong>Discreteness enables a clean cross-entropy training objective.</strong> S1 is just a language model over a 1025-token vocabulary. No spectrogram regression loss, no schedule sampling, no exposure bias gymnastics.</li>
+  <li><strong>Language-agnostic semantics.</strong> HuBERT was trained self-supervised on Mandarin speech. Yet the same codebook captures Hokkien phonetic content fine, because HuBERT learns features that correlate with phonemes-in-the-abstract rather than with characters. Vowels are vowels, plosives are plosives, even when the language never appeared in pretraining. This is the empirical surprise that made the Taiwanese extension possible at all.</li>
+  <li><strong>Prosody-aware.</strong> The features encode pitch, energy, and timing implicitly — the quantizer doesn't have to learn an explicit prosody model. When the user discovered that wrong <em>tones</em> were coming from S1 (not S2), this is the mechanism: tones are encoded in <em>which codebook indices S1 picks</em>.</li>
+</ol>
+
+<figure>
+<svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" aria-label="Semantic token extraction">
+  <defs>
+    <marker id="arf" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <rect x="20" y="40" width="180" height="60" rx="4" fill="#e6f1e7" stroke="#2f855a"/>
+  <path d="M30,70 Q40,55 50,70 T70,70 T90,55 T110,70 T130,80 T150,60 T170,70 T190,65"
+        fill="none" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="110" y="118" text-anchor="middle" font-size="11" fill="#6b665c">16 kHz audio</text>
+  <rect x="240" y="30" width="160" height="80" rx="6" fill="#fff" stroke="#6b665c"/>
+  <text x="320" y="58" text-anchor="middle" font-size="14" font-weight="700">cn-HuBERT</text>
+  <text x="320" y="76" text-anchor="middle" font-size="11" fill="#6b665c">HubertModel</text>
+  <text x="320" y="92" text-anchor="middle" font-size="11" fill="#6b665c">last_hidden_state</text>
+  <g transform="translate(440,30)">
+    <text x="60" y="-4" text-anchor="middle" font-size="11" fill="#6b665c">[B, T, 768]</text>
+    <rect x="0" y="10" width="120" height="70" rx="3" fill="#f4ebd3" stroke="#b7791f"/>
+    <g stroke="#b7791f" stroke-width=".5">
+      <line x1="20" y1="10" x2="20" y2="80"/>
+      <line x1="40" y1="10" x2="40" y2="80"/>
+      <line x1="60" y1="10" x2="60" y2="80"/>
+      <line x1="80" y1="10" x2="80" y2="80"/>
+      <line x1="100" y1="10" x2="100" y2="80"/>
+    </g>
+    <text x="60" y="100" text-anchor="middle" font-size="11" fill="#6b665c">continuous 50 Hz</text>
+  </g>
+  <rect x="610" y="30" width="160" height="80" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="690" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="#2b6cb0">RVQ codebook</text>
+  <text x="690" y="76" text-anchor="middle" font-size="11" fill="#1a3a52">1024 entries × 768-d</text>
+  <text x="690" y="92" text-anchor="middle" font-size="11" fill="#6b665c">nearest-neighbour lookup</text>
+  <g transform="translate(20,180)">
+    <text x="0" y="-6" font-size="12" fill="#6b665c">semantic tokens (25 Hz, integers in [0, 1024)):</text>
+    <g font-family="SF Mono, monospace" font-size="13">
+      <rect x="0"   y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="22" y="22" text-anchor="middle">372</text>
+      <rect x="50"  y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="72" y="22" text-anchor="middle">812</text>
+      <rect x="100" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="122" y="22" text-anchor="middle">812</text>
+      <rect x="150" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="172" y="22" text-anchor="middle">  5</text>
+      <rect x="200" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="222" y="22" text-anchor="middle">147</text>
+      <rect x="250" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="272" y="22" text-anchor="middle">991</text>
+      <rect x="300" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="322" y="22" text-anchor="middle">991</text>
+      <rect x="350" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="372" y="22" text-anchor="middle">432</text>
+      <rect x="400" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+      <text x="422" y="22" text-anchor="middle">…</text>
+    </g>
+    <text x="0" y="60" font-size="11" fill="#6b665c">
+      Each token covers ~40 ms. A 5-second sentence ≈ 125 tokens.
+      S1 generates this sequence; S2 decodes it back to a 32 kHz waveform.
+    </text>
+  </g>
+  <line x1="200" y1="70" x2="240" y2="70" stroke="#2f855a" stroke-width="2" marker-end="url(#arf)"/>
+  <line x1="400" y1="70" x2="440" y2="70" stroke="#2f855a" stroke-width="2" marker-end="url(#arf)"/>
+  <line x1="560" y1="70" x2="610" y2="70" stroke="#2f855a" stroke-width="2" marker-end="url(#arf)"/>
+  <line x1="690" y1="110" x2="200" y2="178" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arf)"/>
+</svg>
+<figcaption>Figure 2.1 — From audio to semantic tokens. The RVQ codebook is the single point of contact between continuous speech features and the discrete world S1 lives in.</figcaption>
+</figure>
+
+<h3>The language-agnostic semantic space insight</h3>
+
+<p>HuBERT pretraining sees a lot of Mandarin and effectively zero Hokkien. Yet when you take a Taiwanese clip, extract features, and quantize them, S2 trained on the resulting codebook indices can reconstruct it. Why?</p>
+
+<p>Self-supervised speech models like HuBERT learn features that <em>cluster around phonetic categories rather than character-level identity</em>. Hokkien and Mandarin share most of their phonetic inventory — the same /p/, /t/, /k/, the same vowels, partly overlapping tones. What's different (the aspirated /tsh/, the codas <code>-p -t -k -h</code>, the eight-way tone system) is still <em>compositional</em> from the same underlying acoustic features. The codebook entries don't need to "know" the symbol <code>tw_T8</code>; they just need to capture the acoustic shape of a glottalized short vowel, and they do.</p>
+
+<p>This is why <strong>the Taiwanese extension didn't require retraining the cnhubert front-end or the RVQ codebook</strong>. Both stayed frozen (<code>freeze_quantizer=True</code>, <span class="cite">configs/s2v2Pro.json — "freeze_quantizer": true</span>). All the new TW-specific learning happens upstream (in S1's text-side embedding) or downstream (in S2's reference encoder and decoder weights, fine-tuned on Hokkien speech).</p>
+
+<div class="callout note">
+<h4>What this means in practice</h4>
+<p>If you are adding a new low-resource language to GPT-SoVITS, you do <em>not</em> need to retrain cnhubert or the RVQ codebook. You need (i) a g2p front-end that turns your script into phoneme tokens, (ii) an extension of the text-side vocabulary in <code>text/symbols2*.py</code>, and (iii) fine-tunes of S1 and S2 against your audio. Steps (i) and (ii) are most of the work — and S1 fine-tuning is more important than S2 fine-tuning. (Section 5 below makes this concrete.)</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s3">
+<h2><span class="num">3.</span> S1 — the autoregressive GPT</h2>
+<p class="sub">A small decoder-only transformer that models <em>text → semantic tokens</em> as next-token prediction.</p>
+
+<h3>Architecture in one screen</h3>
+
+<p>S1 is a standard GPT-style decoder transformer. Class <code>Text2SemanticDecoder</code> is defined in <span class="cite">AR/models/t2s_model.py:260</span>. The hyperparameters used in TW training are loaded from <span class="cite">configs/s1longer.yaml</span>:</p>
+
+<pre><code><span class="c"># configs/s1longer.yaml</span>
+model:
+  vocab_size: <span class="n">1025</span>          <span class="c"># 1024 RVQ codebook entries + 1 EOS</span>
+  phoneme_vocab_size: <span class="n">512</span>   <span class="c"># overridden to 1033 for v2tw — see §7</span>
+  embedding_dim: <span class="n">512</span>
+  hidden_dim: <span class="n">512</span>
+  head: <span class="n">16</span>
+  linear_units: <span class="n">2048</span>
+  n_layer: <span class="n">24</span>
+  dropout: <span class="n">0</span>
+  EOS: <span class="n">1024</span>
+</code></pre>
+
+<p>That's 24 decoder layers, hidden dim 512, 16 attention heads, MLP width 2048, no dropout. Total parameter count ≈ 80M. By modern LLM standards this is tiny — which is exactly the point. The model is small enough that fine-tuning on a 16-hour TW corpus actually <em>moves</em> the weights, instead of being drowned in regularization.</p>
+
+<p>The relevant class structure (<span class="cite">AR/models/t2s_model.py:260-355</span>):</p>
+
+<pre><code><span class="k">class</span> <span class="f">Text2SemanticDecoder</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(self, config, ...):
+        <span class="c"># Text side: phoneme IDs → vectors + BERT projection</span>
+        self.bert_proj = nn.Linear(<span class="n">1024</span>, self.embedding_dim)
+        self.ar_text_embedding = TokenEmbedding(self.embedding_dim,
+                                                self.phoneme_vocab_size, ...)
+        self.ar_text_position = SinePositionalEmbedding(self.embedding_dim, ...)
+
+        <span class="c"># Audio side: semantic token IDs → vectors</span>
+        self.ar_audio_embedding = TokenEmbedding(self.embedding_dim,
+                                                 self.vocab_size, ...)   <span class="c"># 1025</span>
+        self.ar_audio_position = SinePositionalEmbedding(self.embedding_dim, ...)
+
+        <span class="c"># The transformer trunk</span>
+        self.h = TransformerEncoder(
+            TransformerEncoderLayer(d_model=self.model_dim,
+                                    nhead=self.num_head,
+                                    dim_feedforward=self.model_dim * <span class="n">4</span>,
+                                    dropout=<span class="n">0.1</span>,
+                                    batch_first=<span class="k">True</span>),
+            num_layers=self.num_layers, ...)
+
+        <span class="c"># Output projection back to vocab</span>
+        self.ar_predict_layer = nn.Linear(self.model_dim, self.vocab_size, bias=<span class="k">False</span>)
+</code></pre>
+
+<h3>Input formulation — how the model sees a sentence</h3>
+
+<p>S1 inference is conditioned on a <em>reference clip</em>: a 3–10-second sample of the target speaker reading some known text. The model concatenates four things into one long sequence, then autoregressively generates only the last part:</p>
+
+<figure>
+<svg viewBox="0 0 900 220" xmlns="http://www.w3.org/2000/svg" aria-label="S1 input sequence construction">
+  <defs>
+    <marker id="brk" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2b6cb0"/>
+    </marker>
+  </defs>
+  <g transform="translate(20,30)">
+    <rect x="0" y="0" width="200" height="50" rx="4" fill="#f4ebd3" stroke="#b7791f"/>
+    <text x="100" y="22" text-anchor="middle" font-size="13" font-weight="700">ref text (phonemes)</text>
+    <text x="100" y="40" text-anchor="middle" font-size="11" fill="#6b665c">+ BERT proj (∑ along dim)</text>
+
+    <rect x="210" y="0" width="200" height="50" rx="4" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="310" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">ref semantic tokens</text>
+    <text x="310" y="40" text-anchor="middle" font-size="11" fill="#6b665c">from cnhubert+RVQ on ref wav</text>
+
+    <rect x="420" y="0" width="200" height="50" rx="4" fill="#f4ebd3" stroke="#b7791f"/>
+    <text x="520" y="22" text-anchor="middle" font-size="13" font-weight="700">target text (phonemes)</text>
+    <text x="520" y="40" text-anchor="middle" font-size="11" fill="#6b665c">+ BERT proj</text>
+
+    <rect x="630" y="0" width="220" height="50" rx="4" fill="#e3eef9" stroke="#2b6cb0" stroke-dasharray="4 4"/>
+    <text x="740" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">target semantic tokens</text>
+    <text x="740" y="40" text-anchor="middle" font-size="11" fill="#6b665c">(to be predicted, one by one)</text>
+
+    <text x="100" y="100" text-anchor="middle" font-size="12" fill="#6b665c">CONTEXT (fixed)</text>
+    <text x="310" y="100" text-anchor="middle" font-size="12" fill="#6b665c">PROMPT (fixed)</text>
+    <text x="520" y="100" text-anchor="middle" font-size="12" fill="#6b665c">QUERY (fixed)</text>
+    <text x="740" y="100" text-anchor="middle" font-size="12" fill="#2b6cb0" font-weight="700">GENERATE</text>
+
+    <text x="0" y="135" font-size="12" fill="#1d1c19">
+      Loss at training time = cross-entropy on the GENERATE region only.
+    </text>
+    <text x="0" y="155" font-size="12" fill="#1d1c19">
+      At inference, the model samples one token at a time, appending it back into the sequence (KV-cache).
+    </text>
+    <text x="0" y="175" font-size="11" fill="#6b665c">
+      The reference clip "teaches" the model the speaker voice, prosody, and (importantly) the language of the target.
+    </text>
+  </g>
+</svg>
+<figcaption>Figure 3.1 — S1 input sequence layout. The reference text and reference semantic tokens act as a few-shot prompt. The model only needs to learn <em>continuation</em>, not zero-shot voice cloning.</figcaption>
+</figure>
+
+<p>Concretely, the embedding sum is built in <code>make_input_data()</code> (<span class="cite">AR/models/t2s_model.py:355-358</span>):</p>
+
+<pre><code><span class="k">def</span> <span class="f">make_input_data</span>(self, x, x_lens, y, y_lens, bert_feature):
+    x = self.ar_text_embedding(x)
+    x = x + self.bert_proj(bert_feature.transpose(<span class="n">1</span>, <span class="n">2</span>))   <span class="c"># BERT 1024-d → 512-d</span>
+    x = self.ar_text_position(x)
+    <span class="c"># ... concatenate with audio-side embedding ...</span>
+</code></pre>
+
+<p>The BERT projection is a single <code>nn.Linear(1024, 512)</code> that maps Chinese-BERT contextual embeddings into S1's hidden space. The text-token embedding and BERT projection are added together — both contribute prosody/semantics signal.</p>
+
+<h3>Training objective</h3>
+
+<p>S1 is trained with next-token cross-entropy on the predicted semantic-token region:</p>
+
+<p class="eq">𝓛<sub>S1</sub> = ∑<sub>t</sub> CE( ar_predict_layer(h<sub>t</sub>), y<sub>t+1</sub> )</p>
+
+<p>From <span class="cite">AR/models/t2s_model.py:440</span>:</p>
+
+<pre><code>loss_1 = F.cross_entropy(logits.permute(<span class="n">0</span>, <span class="n">2</span>, <span class="n">1</span>), targets, reduction=<span class="s">"sum"</span>)
+acc    = self.ar_accuracy_metric(logits.permute(<span class="n">0</span>, <span class="n">2</span>, <span class="n">1</span>).detach(), targets).item()
+</code></pre>
+
+<p>A DPO loss term is also computed (<span class="cite">AR/models/t2s_model.py:425-447</span>) for preference-optimization-style fine-tuning, but in the user's TW fine-tunes this term sits near zero — the standard CE loss dominates.</p>
+
+<h3>Inference: top-k sampling, one token at a time</h3>
+
+<p>S1 inference is a vanilla AR sampling loop. From <span class="cite">AR/models/t2s_model.py:512-575</span>:</p>
+
+<pre><code><span class="k">def</span> <span class="f">infer</span>(self, x, x_lens, prompts, bert_feature,
+          top_k: <span class="k">int</span> = -<span class="n">100</span>, early_stop_num: <span class="k">int</span> = -<span class="n">1</span>,
+          temperature: <span class="k">float</span> = <span class="n">1.0</span>):
+    x = self.ar_text_embedding(x)
+    x = x + self.bert_proj(bert_feature.transpose(<span class="n">1</span>, <span class="n">2</span>))
+    x = self.ar_text_position(x)
+    y = prompts
+    <span class="k">for</span> _ <span class="k">in</span> tqdm(<span class="f">range</span>(<span class="n">1500</span>)):
+        y_emb = self.ar_audio_embedding(y)
+        y_pos = self.ar_audio_position(y_emb)
+        xy_pos = torch.concat([x, y_pos], dim=<span class="n">1</span>)
+        <span class="c"># causal mask, then forward through TransformerEncoder</span>
+        xy_dec, _ = self.h((xy_pos, <span class="k">None</span>), mask=xy_attn_mask)
+        logits = self.ar_predict_layer(xy_dec[:, -<span class="n">1</span>])
+        samples = topk_sampling(logits, top_k=top_k, top_p=<span class="n">1.0</span>, temperature=temperature)
+        <span class="k">if</span> samples[<span class="n">0</span>, <span class="n">0</span>] == self.EOS: <span class="k">break</span>
+        y = torch.concat([y, samples], dim=<span class="n">1</span>)
+    <span class="k">return</span> y
+</code></pre>
+
+<p>Default top-k is 5 (<span class="cite">configs/s1longer.yaml — inference.top_k: 5</span>). Top-p is 1.0 (i.e. disabled). Temperature defaults to 1.0. Maximum length is hardcoded to 1500 tokens (~60 s of audio). Sampling stops on EOS or on length, whichever comes first.</p>
+
+<div class="callout">
+<h4>Why ARPA-style phonemes, not raw characters</h4>
+<p>Each Mandarin character is converted to its <em>pinyin initials + finals + tone</em> before being passed to S1. The vocab for the standard zh-only configuration is 732 tokens, defined in <span class="cite">text/symbols2.py</span>. This decomposition matters because (a) it makes the model robust to OOV characters, and (b) it lets the trilingual extension append <em>301 TW-specific phoneme tokens</em> without renumbering the existing zh rows. The whole "embedding transplant" trick of §5 depends on this design choice. <span class="cite">text/symbols2_tw.py:1-20</span></p>
+</div>
+
+<h3>What S1 actually models</h3>
+
+<p>Think of S1 as <em>"a tiny GPT trained on (phoneme, semantic-token) pairs"</em>. At training time it sees aligned text + audio. At inference time it gets new text and is asked to produce plausible semantic tokens. The training corpus is large and multilingual (the upstream <code>s1v3.ckpt</code> base was trained on Mandarin, Japanese, English, Cantonese, Korean), so the model has learned strong priors on (i) which sequences of phonemes plausibly precede which semantic patterns, (ii) what natural speech timing looks like, and (iii) how prosody (questions, statements, exclamations) is encoded in token choices.</p>
+
+<p>For Taiwanese, the user fine-tuned this model on ~16 hours of POJ-labeled audio. After fine-tuning, the model has learned to map the 301 new TW phoneme tokens to TW-flavored semantic-token sequences while (mostly) preserving its Mandarin and partially preserving its English. The §7 "TW specialization" section unpacks how the prefix-extension vocab design makes this work cleanly.</p>
+
+<div class="callout insight">
+<h4>Worked example — S1 forward pass for "Lí hó." (2 syllables, ~1 s of audio)</h4>
+
+<p><strong>Step A.</strong> g2p turns the two POJ syllables into 6 text tokens (initial? + final + tone per syllable; both syllables here have non-empty initials):</p>
+
+<pre><code>"Lí hó."
+  → "Lí" (T2)  +  "hó" (T2)
+  → [tw_l, tw_i, tw_T2,  tw_h, tw_o, tw_T2]
+  → [855, 920, 1021,     873, 941, 1021]    <span class="c"># IDs from symbols2_tw</span>
+</code></pre>
+
+<p><strong>Step B.</strong> Reference clip (8 s of <code>001.wav</code>) was preprocessed once, offline, and is reused across every inference call:</p>
+
+<pre><code>ref_text_ids     :  shape (1, 38)         <span class="c"># 38 phoneme IDs for ref content</span>
+ref_semantic_ids :  shape (1, 200)        <span class="c"># 200 RVQ codes (8 s × 25 Hz)</span>
+ref_bert         :  shape (1, 38, 1024)   <span class="c"># Chinese-BERT contextual features</span>
+</code></pre>
+
+<p><strong>Step C.</strong> Concatenate ref + target on the text side and embed:</p>
+
+<pre><code>x_text_ids  = cat([ref_text_ids, target_text_ids])    <span class="c"># shape (1, 44)</span>
+x_text      = ar_text_embedding(x_text_ids)           <span class="c"># (1, 44, 512)</span>
+x_text     += bert_proj(bert_feature.transpose(1,2))  <span class="c"># 1024-d BERT → 512-d, added in</span>
+x_text      = ar_text_position(x_text)                <span class="c"># sinusoidal positional encoding</span>
+</code></pre>
+
+<p><strong>Step D.</strong> Autoregressive sampling with <code>top_k=5</code>. At each step we run the transformer, take the last position's logits, sample one token, append, repeat:</p>
+
+<pre><code>step  1:  top-5 candidates → [372, 812,   5, 147, 991]   sampled → 372
+step  2:  top-5 candidates → [812, 372,   5, 991,  60]   sampled → 812
+step  3:  top-5 candidates → [812, 991,   5, 372,  60]   sampled → 812
+   ...
+step 25:  top-5 candidates → [432, 1024, 991, ...]       sampled → 432
+step 26:  top-5 candidates → [1024, 432, ...]            sampled → 1024 (EOS) → break
+</code></pre>
+
+<p>~26 semantic tokens come out for a ~1 s utterance at 25 Hz. Notice <code>812</code> repeated in adjacent frames at steps 2 and 3 — the model is parking on a stable vowel codebook entry, a very common pattern during held vowels. Wall-clock on Apple Silicon: ~600 ms for this 2-syllable case. S1 dominates per-token cost; S2 (next stage) will turn these 26 ints into ~32 000 audio samples in under 100 ms.</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s4">
+<h2><span class="num">4.</span> S2 — the SoVITS waveform generator</h2>
+<p class="sub">A VITS-derived non-autoregressive vocoder with a GAN discriminator, residual VQ, normalizing flow, and a speaker reference encoder.</p>
+
+<p>S2 is bigger and more architecturally complex than S1. It descends from the VITS lineage (Kim &amp; Kim 2021): a posterior + prior + flow + decoder design where training is a joint reconstruction-plus-adversarial objective. The GPT-SoVITS-specific additions are (a) the semantic-token input via cnhubert (instead of pure text), (b) the MRTE module that fuses text and SSL representations, and (c) for v2Pro, the additional <code>sv_emb</code> 20480-dim speaker vector branch.</p>
+
+<p>The top-level class is <code>SynthesizerTrn</code> at <span class="cite">module/models.py:833</span>. Its components are:</p>
+
+<figure>
+<svg viewBox="0 0 900 460" xmlns="http://www.w3.org/2000/svg" aria-label="S2 architecture block diagram">
+  <defs>
+    <marker id="ar3" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#c05621"/>
+    </marker>
+    <marker id="ar4" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#6b665c"/>
+    </marker>
+  </defs>
+  <!-- TextEncoder enc_p -->
+  <rect x="20" y="30" width="200" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="120" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">TextEncoder (enc_p)</text>
+  <text x="120" y="70" text-anchor="middle" font-size="11" fill="#5a2d10">semantic tokens + phoneme IDs</text>
+  <text x="120" y="84" text-anchor="middle" font-size="11" fill="#5a2d10">→ prior latent (m_p, logs_p)</text>
+  <text x="120" y="100" text-anchor="middle" font-size="10" fill="#6b665c">L157 — Encoder(ssl) + MRTE</text>
+
+  <!-- Posterior enc_q -->
+  <rect x="20" y="140" width="200" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="120" y="162" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">PosteriorEncoder (enc_q)</text>
+  <text x="120" y="180" text-anchor="middle" font-size="11" fill="#5a2d10">linear spectrogram of target</text>
+  <text x="120" y="194" text-anchor="middle" font-size="11" fill="#5a2d10">→ posterior z, (m_q, logs_q)</text>
+  <text x="120" y="210" text-anchor="middle" font-size="10" fill="#6b665c">L335 — WN conv stack</text>
+
+  <!-- Flow -->
+  <rect x="270" y="30" width="170" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="355" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">Flow (Glow-style)</text>
+  <text x="355" y="70" text-anchor="middle" font-size="11" fill="#5a2d10">invertible coupling, 4 blocks</text>
+  <text x="355" y="84" text-anchor="middle" font-size="11" fill="#5a2d10">z ↔ z_p, conditioned on g_e</text>
+  <text x="355" y="100" text-anchor="middle" font-size="10" fill="#6b665c">L290 — ResidualCouplingBlock</text>
+
+  <!-- Decoder / Generator -->
+  <rect x="270" y="140" width="170" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="355" y="162" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">Generator (dec)</text>
+  <text x="355" y="180" text-anchor="middle" font-size="11" fill="#5a2d10">HiFi-GAN style decoder</text>
+  <text x="355" y="194" text-anchor="middle" font-size="11" fill="#5a2d10">z + g_e → 32 kHz wav</text>
+  <text x="355" y="210" text-anchor="middle" font-size="10" fill="#6b665c">L444 — upsample×{10,8,2,2,2}</text>
+
+  <!-- ReferenceEncoder -->
+  <rect x="490" y="30" width="200" height="80" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="590" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">ReferenceEncoder</text>
+  <text x="590" y="70" text-anchor="middle" font-size="11" fill="#5a2d10">mel of ref clip → 6×Conv2d + GRU</text>
+  <text x="590" y="84" text-anchor="middle" font-size="11" fill="#5a2d10">→ speaker embedding g_e (1024-d)</text>
+  <text x="590" y="100" text-anchor="middle" font-size="10" fill="#6b665c">L658 (MelStyleEncoder, gin=1024)</text>
+
+  <!-- sv_emb v2Pro -->
+  <rect x="490" y="140" width="200" height="80" rx="6" fill="#fff3e0" stroke="#c05621" stroke-dasharray="4 3"/>
+  <text x="590" y="162" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">sv_emb (v2Pro only)</text>
+  <text x="590" y="180" text-anchor="middle" font-size="11" fill="#5a2d10">eres2net speaker vector 20480-d</text>
+  <text x="590" y="194" text-anchor="middle" font-size="11" fill="#5a2d10">→ Linear → add to g_e, PReLU</text>
+  <text x="590" y="210" text-anchor="middle" font-size="10" fill="#6b665c">L930-934 — sv_emb / prelu / ge_to512</text>
+
+  <!-- Quantizer -->
+  <rect x="20" y="250" width="200" height="70" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="120" y="272" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">RVQ (frozen, shared w/ S1)</text>
+  <text x="120" y="290" text-anchor="middle" font-size="11" fill="#1a3a52">cnhubert → 768-d → quantize</text>
+  <text x="120" y="304" text-anchor="middle" font-size="11" fill="#1a3a52">n_q=1, bins=1024</text>
+  <text x="120" y="316" text-anchor="middle" font-size="10" fill="#6b665c">L929 — n_q=1, bins=1024</text>
+
+  <!-- Discriminator -->
+  <rect x="270" y="250" width="420" height="70" rx="6" fill="#fbe7e6" stroke="#9b2c2c"/>
+  <text x="480" y="272" text-anchor="middle" font-size="13" font-weight="700" fill="#9b2c2c">MultiPeriodDiscriminator</text>
+  <text x="480" y="290" text-anchor="middle" font-size="11" fill="#5a1a18">DiscriminatorS + DiscriminatorP at periods {2,3,5,7,11,17,23} (v2Pro)</text>
+  <text x="480" y="306" text-anchor="middle" font-size="11" fill="#5a1a18">used only at training time — adversarial signal on the waveform</text>
+  <text x="480" y="318" text-anchor="middle" font-size="10" fill="#6b665c">L630, L518, L597</text>
+
+  <!-- losses block -->
+  <rect x="20" y="350" width="670" height="90" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="355" y="372" text-anchor="middle" font-size="13" font-weight="700">Training losses (module/losses.py)</text>
+  <text x="40" y="395" font-size="12">• <tspan font-weight="700">L1 mel</tspan> reconstruction (weighted c_mel = 45)</text>
+  <text x="40" y="415" font-size="12">• <tspan font-weight="700">KL</tspan> between posterior z_p and prior (m_p, logs_p), masked (c_kl = 1.0)</text>
+  <text x="40" y="435" font-size="12">• <tspan font-weight="700">GAN</tspan> (LSGAN-style: (D(real)−1)² + D(fake)²) + <tspan font-weight="700">feature-matching</tspan></text>
+
+  <!-- arrows -->
+  <line x1="220" y1="60" x2="270" y2="60" stroke="#c05621" stroke-width="2" marker-end="url(#ar3)"/>
+  <line x1="220" y1="180" x2="270" y2="180" stroke="#c05621" stroke-width="2" marker-end="url(#ar3)"/>
+  <line x1="440" y1="180" x2="440" y2="320" stroke="#c05621" stroke-width="1.5" marker-end="url(#ar3)" stroke-dasharray="3 3"/>
+  <line x1="590" y1="110" x2="590" y2="140" stroke="#6b665c" stroke-width="1.5" marker-end="url(#ar4)"/>
+  <line x1="490" y1="180" x2="440" y2="180" stroke="#6b665c" stroke-width="1.5" marker-end="url(#ar4)" stroke-dasharray="3 3"/>
+  <line x1="490" y1="70" x2="440" y2="70" stroke="#6b665c" stroke-width="1.5" marker-end="url(#ar4)" stroke-dasharray="3 3"/>
+  <line x1="220" y1="285" x2="120" y2="110" stroke="#2b6cb0" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ar3)"/>
+</svg>
+<figcaption>Figure 4.1 — S2 (SoVITS v2Pro) component diagram. Solid arrows = data flow at training time; dashed = conditioning. The full forward signature is at <span class="cite">module/models.py:937</span>.</figcaption>
+</figure>
+
+<h3>The components, one by one</h3>
+
+<h4>4.1 — Posterior encoder (training-only)</h4>
+
+<p>The posterior encoder <code>PosteriorEncoder</code> consumes the linear-spectrogram of the <em>target</em> waveform and produces a latent <code>z</code> with mean <code>m_q</code> and log-std <code>logs_q</code>. This is the "ground truth posterior" the model regresses toward. <span class="cite">module/models.py:335</span></p>
+
+<p>Architecture: a stack of WaveNet-like dilated 1-D convolutions (<code>WN</code>), conditioned on the speaker embedding <code>g_e</code>. Used only during training — at inference time we don't have the target spectrogram, so we sample from the prior instead.</p>
+
+<h4>4.2 — Reference encoder (the "voice cloning" path)</h4>
+
+<p>This is what makes GPT-SoVITS a few-shot voice-cloning system. <code>ReferenceEncoder</code> (<span class="cite">module/models.py:658</span>) consumes the mel-spectrogram of a 3–10-second reference clip and produces a 1024-dimensional speaker embedding <code>g_e</code>. Six conv layers (32→32→64→64→128→128 channels, stride 2 in both axes) downsample the mel, then a unidirectional GRU summarizes the time axis to a single vector, then a linear projection to <code>gin_channels=1024</code>.</p>
+
+<p>In v2Pro this is upgraded: an external eres2net speaker-verification model produces a 20480-dim speaker vector (<code>sv_emb</code>), which is linearly projected to <code>gin_channels</code> and added to <code>g_e</code>, then passed through a PReLU. <span class="cite">module/models.py:930-934</span></p>
+
+<pre><code><span class="c"># module/models.py L930-934 (v2Pro branch)</span>
+<span class="k">if</span> self.is_v2pro:
+    self.sv_emb   = nn.Linear(<span class="n">20480</span>, gin_channels)
+    self.ge_to512 = nn.Linear(gin_channels, <span class="n">512</span>)
+    self.prelu    = nn.PReLU(num_parameters=gin_channels)
+</code></pre>
+
+<p>The combined <code>g_e</code> conditions everything downstream: the flow, the generator, the text encoder's MRTE block. This is where speaker identity, timbre, and (importantly) microphone/room acoustics leak into the synthesized waveform. <strong>Pick the wrong reference clip and even a perfect model sounds wrong.</strong></p>
+
+<h4>4.3 — TextEncoder + MRTE (the prior)</h4>
+
+<p><code>TextEncoder</code> (<span class="cite">module/models.py:157</span>) is more sophisticated than its name suggests. It takes <em>both</em> the semantic-token sequence <em>and</em> the phoneme-ID sequence (the same phonemes S1 saw), embeds both, runs them through separate transformer encoders, and fuses them with the <strong>MRTE</strong> module — a "Multi-Reference Timbre Encoder" attention layer that cross-conditions text features on the speaker embedding <code>g_e</code>.</p>
+
+<p>The output is the parameters of a Gaussian prior <code>(m_p, logs_p)</code> over the latent <code>z</code>. At training time the KL loss pulls this prior toward the posterior (§4.6 below). At inference time we sample from this prior.</p>
+
+<p>The text-side embedding table here is sized to the <em>same vocab</em> as S1 — 1033 rows for the TW configuration. <span class="cite">module/models.py:200-204 — symbols = symbols_v2_tw.symbols</span></p>
+
+<h4>4.4 — Flow (Glow-style invertible coupling)</h4>
+
+<p><code>ResidualCouplingBlock</code> (<span class="cite">module/models.py:290</span>) is a stack of four invertible coupling layers. It maps the posterior <code>z</code> to a transformed <code>z_p</code> that lives in the same space as the prior. Invertibility means the same module is used to map prior samples back to <code>z</code> at inference time — same weights, different direction.</p>
+
+<p>This is the classic VITS trick: aligning prior and posterior in a learned invertible space, rather than directly in the raw latent, dramatically helps training stability.</p>
+
+<h4>4.5 — Generator (HiFi-GAN-style decoder)</h4>
+
+<p><code>Generator</code> (<span class="cite">module/models.py:444</span>) is the bit that actually emits waveforms. From a 192-dimensional latent <code>z</code> at hop rate (~50 Hz), it upsamples through 5 transposed-conv blocks at strides {10, 8, 2, 2, 2} = 640× total — converting 50 Hz latents to 32000 Hz waveform. Interleaved with residual blocks at three dilation rates {1, 3, 5}.</p>
+
+<p>This is structurally a HiFi-GAN decoder (Kong et al. 2020), tuned for the SoVITS hop_length=640 and sampling_rate=32000 chosen for this codebase. <span class="cite">configs/s2v2Pro.json — hop_length: 640, sampling_rate: 32000</span></p>
+
+<h4>4.6 — Discriminator (adversarial training signal)</h4>
+
+<p>S2 is a GAN. The discriminator is <code>MultiPeriodDiscriminator</code> (<span class="cite">module/models.py:630</span>), which contains a multi-scale <code>DiscriminatorS</code> (<span class="cite">L597</span>) plus a list of <code>DiscriminatorP</code> (<span class="cite">L518</span>) sub-discriminators at periods {2, 3, 5, 7, 11, 17, 23} (extended set for v2Pro; the standard v2 set is {2, 3, 5, 7, 11}).</p>
+
+<p>Each period-discriminator reshapes the waveform into a 2-D grid using a different prime stride, then applies 5 conv layers. The intuition: periodic structure at prime strides catches different harmonic patterns in the waveform that an LSGAN regression loss would miss.</p>
+
+<h4>4.7 — Training losses</h4>
+
+<p>Four losses sum together at training time (<span class="cite">module/losses.py</span>):</p>
+
+<pre><code><span class="c"># module/losses.py — LSGAN-style</span>
+<span class="k">def</span> <span class="f">discriminator_loss</span>(disc_real_outputs, disc_generated_outputs):
+    r_loss = torch.mean((<span class="n">1</span> - dr) ** <span class="n">2</span>)
+    g_loss = torch.mean(dg ** <span class="n">2</span>)
+    <span class="c"># total = sum over all sub-discriminators (multi-period + multi-scale)</span>
+
+<span class="k">def</span> <span class="f">generator_loss</span>(disc_outputs):
+    l = torch.mean((<span class="n">1</span> - dg) ** <span class="n">2</span>)
+
+<span class="k">def</span> <span class="f">kl_loss</span>(z_p, logs_q, m_p, logs_p, z_mask):
+    kl  = logs_p - logs_q - <span class="n">0.5</span>
+    kl += <span class="n">0.5</span> * ((z_p - m_p) ** <span class="n">2</span>) * torch.exp(-<span class="n">2.0</span> * logs_p)
+    <span class="k">return</span> torch.sum(kl * z_mask) / torch.sum(z_mask)
+</code></pre>
+
+<p>The composite training objective is:</p>
+
+<p class="eq">𝓛<sub>S2</sub> = c_mel · L1(mel(ŷ), mel(y)) + c_kl · KL(z_p ‖ prior) + 𝓛<sub>GAN</sub> + 𝓛<sub>FM</sub></p>
+
+<p>with weights <code>c_mel = 45, c_kl = 1.0</code> (<span class="cite">configs/s2v2Pro.json</span>). The mel L1 term carries most of the signal — it's the term that says "the generated waveform should sound like the target". The GAN term cleans up the high-frequency detail that mel L1 underweights. The KL term keeps the prior and posterior aligned so inference sampling stays in-distribution. Feature matching (<span class="cite">module/losses.py:6</span>) adds an L1 penalty on intermediate discriminator activations — empirically a strong stabilizer.</p>
+
+<div class="callout bug">
+<h4>The KL-on-MPS backward bug (and the <code>.contiguous()</code> patch)</h4>
+<p>On Apple Silicon (MPS), <code>loss_kl.backward()</code> raised a cryptic "view size is not compatible" error somewhere inside an internal op. The cause: upstream <code>torch.split()</code> and friends could produce non-contiguous tensors that MPS's backward graph mis-handled. The fix lives at <span class="cite">module/losses.py:50-56</span>: force <code>.contiguous().float()</code> on every input to <code>kl_loss()</code>. Without this, training the user's TW r5 run crashed within a few hundred steps. A previous workaround was to set <code>c_kl=0</code> entirely — which silently caused word-level drift in r5 e17 (the model never collapsed loudly, just dropped specific words). The current fix is the contiguity patch, not disabling KL.</p>
+</div>
+
+<h3>Why GAN at all?</h3>
+
+<p>If the L1-on-mel term already says "make the spectrogram match", why bother with a GAN? Because L1 in the mel domain underweights high-frequency detail — formants, sibilance, the difference between a clear <code>/s/</code> and a muffled <code>/s/</code>. Pure L1 regressors produce audibly smoothed-out audio (the classic "AI voice" sound). LSGAN with multi-period sub-discriminators pushes the high-frequency content to match the real distribution. Feature matching gives the gradient a stable home.</p>
+
+<p>Combined, S2 v2Pro produces 32 kHz waveforms that are clean enough that — per the user's six months of evaluation — <strong>S2 quality is essentially never the limiter for low-resource TW</strong>. The limiter is upstream (S1 picking wrong tones) or upstream-upstream (label/audio mismatch in the training data).</p>
+</section>
+
+<hr class="section">
+
+<section id="s5">
+<h2><span class="num">5.</span> Training pipeline</h2>
+<p class="sub">How S1 and S2 actually got fine-tuned for Taiwanese — with two case studies of bugs that ate weeks.</p>
+
+<p>Training happens in two separate runs, against two separate objectives, with two separate optimizer states. The order matters because S1's output (semantic tokens) is S2's input.</p>
+
+<h3>Stage 1 — Pre-train S1 on a multilingual corpus</h3>
+
+<p>The upstream <code>s1v3.ckpt</code> base was trained from scratch on the AISHELL-3 + Common Voice + AISHELL-1 + various Japanese / Cantonese / Korean datasets, with the 732-token <code>symbols2.symbols</code> vocab. This is what you get when you run <code>download_pretrained.sh</code>. <span class="cite">download_pretrained.sh</span></p>
+
+<p>For the TW project the user did <em>not</em> retrain this base — fine-tuning a pre-existing multilingual S1 is much cheaper and preserves multilingual capability for free. The fine-tune script is <code>s1_train_mps_arpa_freeze.py</code> (or the older <code>s1_train.py</code>), launched via the <code>tw_train/</code> shell wrappers. <span class="cite">~/tts/GPT-SoVITS/s1_train_mps_arpa_freeze.py</span></p>
+
+<h3>Stage 2 — Pre-train S2 with discriminator</h3>
+
+<p>S2 pre-training (the upstream <code>s2Gv2Pro.pth</code>) is on a similar mixed corpus but uses the GAN objective. Joint training of generator + discriminator + posterior + flow. This is also <em>downloaded</em> rather than retrained; the TW project fine-tunes from this base.</p>
+
+<h3>Stage 3 — TW fine-tune</h3>
+
+<p>The user's TW fine-tune corpus, as documented in <a href="../../blog/TW_TTS_journey.md">TW_TTS_journey.md</a>:</p>
+
+<ul>
+  <li><strong>300 user wavs</strong> — the user reading sheet rows of POJ, ~25 minutes total. Normalized to −23 LUFS.</li>
+  <li><strong>15,704 MoE example sentences</strong> from Taiwan's <em>Tâi-uân-gí</em> Ministry of Education dictionary — multi-speaker, cleanly transcribed.</li>
+  <li>Combined ≈ 16 hours of TW audio.</li>
+</ul>
+
+<p>For the fine-tune, S1 unfreezes the entire model (small enough that this is feasible on a laptop) and trains for ~10–15 epochs. S2 fine-tunes from <code>s2Gv2Pro.pth</code> with the entire SynthesizerTrn unfrozen, the MultiPeriodDiscriminator freshly initialized, and the RVQ frozen (<code>freeze_quantizer=True</code>). Typical run: 15–20 epochs, batch size 32 (on a single Apple Silicon GPU, after various MPS patches).</p>
+
+<figure>
+<svg viewBox="0 0 900 460" xmlns="http://www.w3.org/2000/svg" aria-label="Training pipeline">
+  <defs>
+    <marker id="art" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <text x="20" y="22" font-size="14" font-weight="700">Training pipeline (TW r4 / arm_A trilingual)</text>
+
+  <!-- upstream bases -->
+  <rect x="20" y="40" width="200" height="60" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="120" y="62" text-anchor="middle" font-size="13" font-weight="700">upstream s1v3.ckpt</text>
+  <text x="120" y="80" text-anchor="middle" font-size="11" fill="#6b665c">trained on zh+ja+en+yue+ko</text>
+
+  <rect x="260" y="40" width="200" height="60" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="360" y="62" text-anchor="middle" font-size="13" font-weight="700">upstream s2Gv2Pro.pth</text>
+  <text x="360" y="80" text-anchor="middle" font-size="11" fill="#6b665c">multilingual SoVITS v2Pro</text>
+
+  <!-- vocab extension -->
+  <rect x="500" y="40" width="370" height="60" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="685" y="58" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">vocab extension</text>
+  <text x="685" y="74" text-anchor="middle" font-size="11" fill="#1a3a52">symbols2.py (732)  →  symbols2_tw.py (732 + 301 = 1033)</text>
+  <text x="685" y="90" text-anchor="middle" font-size="10" fill="#6b665c">strict prefix extension — first 732 rows byte-identical</text>
+
+  <!-- training arrows -->
+  <line x1="120" y1="100" x2="120" y2="140" stroke="#2f855a" stroke-width="2" marker-end="url(#art)"/>
+  <line x1="360" y1="100" x2="360" y2="140" stroke="#2f855a" stroke-width="2" marker-end="url(#art)"/>
+
+  <!-- fine-tune boxes -->
+  <rect x="20" y="150" width="200" height="100" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="120" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">S1 fine-tune</text>
+  <text x="120" y="190" text-anchor="middle" font-size="11" fill="#1a3a52">~10–15 epochs</text>
+  <text x="120" y="206" text-anchor="middle" font-size="11" fill="#1a3a52">corpus: 300 user + 15.7k MoE</text>
+  <text x="120" y="222" text-anchor="middle" font-size="11" fill="#1a3a52">all params unfrozen</text>
+  <text x="120" y="238" text-anchor="middle" font-size="11" fill="#1a3a52">CE on next semantic token</text>
+
+  <rect x="260" y="150" width="200" height="100" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="360" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">S2 fine-tune</text>
+  <text x="360" y="190" text-anchor="middle" font-size="11" fill="#5a2d10">15–20 epochs (r4)</text>
+  <text x="360" y="206" text-anchor="middle" font-size="11" fill="#5a2d10">all SynthesizerTrn unfrozen</text>
+  <text x="360" y="222" text-anchor="middle" font-size="11" fill="#5a2d10">RVQ frozen (freeze_quantizer=True)</text>
+  <text x="360" y="238" text-anchor="middle" font-size="11" fill="#5a2d10">L1 mel + KL + GAN + FM</text>
+
+  <!-- LR bug -->
+  <rect x="500" y="150" width="370" height="100" rx="6" fill="#fbe7e6" stroke="#9b2c2c"/>
+  <text x="685" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#9b2c2c">⚠ case study: hard-coded LR bug</text>
+  <text x="685" y="190" text-anchor="middle" font-size="11" fill="#5a1a18">AR/modules/lr_schedulers.py L66 (pre-fix):</text>
+  <text x="685" y="208" text-anchor="middle" font-size="11" font-family="SF Mono, monospace" fill="#5a1a18">self.lr = lr = self.end_lr = 0.002</text>
+  <text x="685" y="226" text-anchor="middle" font-size="11" fill="#5a1a18">→ overrode every yaml-specified LR for every S1 run</text>
+  <text x="685" y="242" text-anchor="middle" font-size="11" fill="#5a1a18">fixed in commit d9ae371, post-fix line 66 deleted</text>
+
+  <!-- embedding transplant -->
+  <rect x="20" y="280" width="850" height="140" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="445" y="302" text-anchor="middle" font-size="14" font-weight="700" fill="#2f855a">embedding transplant — the trick that made trilingual possible</text>
+
+  <text x="40" y="328" font-size="12">After arm_A e15 S1 fine-tune, Mandarin output had been degraded (TW training pulled rows 0..731 away from base).</text>
+  <text x="40" y="346" font-size="12">Because symbols2_tw is a strict prefix extension of symbols2, rows 0..731 in the TW ckpt are 1:1 with the Mandarin base ckpt.</text>
+  <text x="40" y="364" font-size="12">Solution (~/tts/_s1_trilingual/transplant.py): copy rows 0..731 from pristine s1v3 back into arm_A_e15.ckpt; leave rows 732..1032 alone.</text>
+
+  <text x="40" y="394" font-size="11" font-family="SF Mono, monospace" fill="#5a2d10">
+    for tensor in {text_embedding, output projection, ...}:
+  </text>
+  <text x="40" y="410" font-size="11" font-family="SF Mono, monospace" fill="#5a2d10">
+    &nbsp;&nbsp;tw_s1.state[tensor][:732] = base_s1.state[tensor][:732]
+  </text>
+</svg>
+<figcaption>Figure 5.1 — Training pipeline with the two case studies that mattered: the hard-coded LR scheduler bug (red, top-right) and the embedding transplant (green, bottom).</figcaption>
+</figure>
+
+<h3>Case study 1 — the hard-coded LR scheduler bug</h3>
+
+<p>Mid-way through the S1 fine-tune work, the user discovered something disquieting in <span class="cite">AR/modules/lr_schedulers.py</span>. The pre-fix <code>step()</code> function looked like this (reconstructed from the <code>.bak.before-sched-fix</code> backup):</p>
+
+<pre><code><span class="k">def</span> <span class="f">step</span>(self):
+    <span class="c"># ... warmup / cosine / linear logic computes the right `lr` ...</span>
+    coeff = <span class="n">0.5</span> * (<span class="n">1.0</span> + math.cos(math.pi * decay_ratio))
+    lr = self.end_lr + coeff * (self.peak_lr - self.end_lr)
+    self.lr = lr = self.end_lr = <span class="n">0.002</span>     <span class="c"># &lt;-- DELETED in d9ae371</span>
+    self.set_lr(lr)
+    self.lr = lr
+    self._current_step += <span class="n">1</span>
+    <span class="k">return</span> self.lr
+</code></pre>
+
+<p>The bug is in the third-to-last line: the carefully computed <code>lr</code> from the warmup-cosine-decay schedule is <em>discarded</em> and overwritten with the literal <code>0.002</code>. So every S1 fine-tune the user had run for the past two months was effectively training at constant LR = 0.002, regardless of what <code>configs/s1longer.yaml</code> said.</p>
+
+<p>The post-fix code (now in <span class="cite">AR/modules/lr_schedulers.py:66-67</span>) deletes that line and adds a history comment for posterity:</p>
+
+<pre><code><span class="c"># HISTORY: deleted `self.lr = lr = self.end_lr = 0.002` hardcode.</span>
+<span class="c"># The computed `lr` above is now the actual LR sent to the optimizer.</span>
+self.set_lr(lr)
+self.lr = lr
+</code></pre>
+
+<p>With the bug fixed, the user ran a two-arm experiment:</p>
+
+<ul>
+  <li><strong>Arm A:</strong> peak 0.001 (half) + cosine decay to 0.0002, 15 epochs.</li>
+  <li><strong>Arm B:</strong> peak 0.002 (same as the old hardcode) + linear decay to 0.0005 starting epoch 5, 15 epochs.</li>
+</ul>
+
+<p>Arm A's embedding drift was much smaller (4.45 vs 7.83 mean displacement) — the model stayed closer to the base voice. Listened to both. Arm A e15 was the winner by ear, and is the model now shipping in production via <code>_s1_trilingual/arm_A_e15_trilingual.ckpt</code>.</p>
+
+<div class="callout bug">
+<h4>Don't trust upstream training scripts</h4>
+<p>Two bugs in this codebase ate weeks each: (a) this LR scheduler hardcode, and (b) the MPS KL-backward view-stride bug fixed at <span class="cite">module/losses.py:50-56</span>. Both were silently producing wrong behavior — not crashing, not throwing assertions, just training the wrong model. The general lesson: instrument your training script. Log the actual LR going to the optimizer (not the LR you <em>asked</em> for); log gradient norms layer-by-layer; print which dtype each loss term is computed in. The cost of one extra hour of instrumentation is much less than the cost of one wrong fine-tune.</p>
+</div>
+
+<h3>Case study 2 — the embedding transplant</h3>
+
+<p>After arm_A e15 finished, the user listened to the model on Mandarin input. The output was <em>recognizably</em> Mandarin, but with a Taiwanese accent — the model had pulled the embedding rows for Mandarin phonemes (rows 0..731 in <code>symbols2_tw.py</code>) <em>toward</em> the Hokkien acoustic space during training. Listenable, not shippable.</p>
+
+<p>The fix exploits a design decision made months earlier: <strong><code>symbols2_tw.py</code> is a strict prefix extension of <code>symbols2.py</code></strong>. The first 732 rows are guaranteed byte-identical. The 301 new TW rows are appended at indices 732..1032. <span class="cite">text/symbols2_tw.py:1-20, 815-836</span></p>
+
+<p>So the embedding transplant is just a two-table merge of the form:</p>
+
+<pre><code><span class="c"># ~/tts/_s1_trilingual/transplant.py — pseudocode</span>
+base_s1 = load(<span class="s">'s1v3.ckpt'</span>)             <span class="c"># 732-vocab, pristine Mandarin</span>
+tw_s1   = load(<span class="s">'arm_A_e15.ckpt'</span>)         <span class="c"># 1033-vocab, TW-trained, ZH degraded</span>
+
+<span class="c"># Copy rows 0..731 from base over the degraded rows in the TW ckpt</span>
+<span class="k">for</span> tensor_name <span class="k">in</span> EMBEDDING_TENSORS:
+    tw_s1.state[tensor_name][:<span class="n">732</span>] = base_s1.state[tensor_name][:<span class="n">732</span>]
+
+save(tw_s1, <span class="s">'arm_A_e15_trilingual.ckpt'</span>)
+</code></pre>
+
+<p>Result: four out of five TW canonical-eval samples were <em>byte-identical</em> to the un-transplanted arm_A e15 (TW rows untouched, so TW output unchanged). Mandarin recovered significantly. This file is the production S1 today: <code>~/tts/_s1_trilingual/arm_A_e15_trilingual.ckpt</code>. <span class="cite">_lang_router/router.py:51 — TW_S1</span></p>
+
+<div class="callout insight">
+<h4>Why the prefix-extension vocab matters</h4>
+<p>The embedding transplant only works because <code>symbols2_tw.py</code> physically appends new symbols at the <em>end</em> of <code>symbols2.symbols</code> rather than interleaving them. The construction is at <span class="cite">text/symbols2_tw.py:822-836</span>: import <code>get_taiwanese_symbols()</code> from <code>text/taiwanese.py</code>, iterate, append. This means the embedding-table layout in TW S1 is <em>exactly</em> the Mandarin layout in rows 0..731, plus new rows at the end. Without this design — if TW tokens were interleaved with ZH tokens — every TW token added would have shifted the ID of every subsequent ZH token, and the prefix-copy trick would be impossible. The TW project owes most of its multilingual capability to this one decision.</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s6">
+<h2><span class="num">6.</span> Inference pipeline</h2>
+<p class="sub">An end-to-end trace of what happens when you type <code>tts "Lí tsia&#803;h-pá--bē?"</code> at the shell.</p>
+
+<p>Inference goes through six logical steps. They're worth walking through one at a time because (a) it makes the architecture concrete, and (b) several "gotchas" live at boundaries between steps.</p>
+
+<figure>
+<svg viewBox="0 0 900 460" xmlns="http://www.w3.org/2000/svg" aria-label="Inference pipeline">
+  <defs>
+    <marker id="ari" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <text x="20" y="22" font-size="14" font-weight="700">Inference pipeline — `tts "Lí tsia&#803;h-pá--bē?"`</text>
+
+  <rect x="20" y="40" width="840" height="50" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="40" y="62" font-size="13"><tspan font-weight="700">① CLI parses the request</tspan> — bin/tts → bin/tw_synth.py → _lang_router/router.py</text>
+  <text x="40" y="80" font-size="11" fill="#6b665c">Lazy-imports tts_long; honours --no-sandhi, --seed, --ref. Detects language → routes to TW stack.</text>
+
+  <line x1="440" y1="90" x2="440" y2="100" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="105" width="840" height="50" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="40" y="127" font-size="13"><tspan font-weight="700">② Sandhi v1 preprocessor</tspan> — sandhi_preprocessor.py:apply_sandhi()</text>
+  <text x="40" y="145" font-size="11" fill="#6b665c">Lí (T2) tsia&#803;h-pá--bē? → Lí (T2, final) tsiah&#769; (T2→3 sandhi) pá (T2 final) --bē? — non-final syllables rewritten.</text>
+
+  <line x1="440" y1="155" x2="440" y2="165" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="170" width="840" height="50" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="40" y="192" font-size="13" fill="#2b6cb0"><tspan font-weight="700">③ g2p — text/taiwanese.py</tspan> turns POJ → phoneme tokens</text>
+  <text x="40" y="210" font-size="11" fill="#6b665c">Each syllable → [tw_initial?, tw_final, tw_T&lt;n&gt;]. cleaned_text_to_sequence(...) maps to IDs via _symbol_to_id_v2_tw.</text>
+
+  <line x1="440" y1="220" x2="440" y2="230" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="235" width="840" height="50" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="40" y="257" font-size="13" fill="#2b6cb0"><tspan font-weight="700">④ S1 — Text2SemanticDecoder.infer()</tspan></text>
+  <text x="40" y="275" font-size="11" fill="#6b665c">Concatenate [ref_text + ref_semantic + target_text]; autoregressively sample target semantic tokens (top-k=5) until EOS.</text>
+
+  <line x1="440" y1="285" x2="440" y2="295" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="300" width="840" height="50" rx="6" fill="#fdebd0" stroke="#c05621"/>
+  <text x="40" y="322" font-size="13" fill="#c05621"><tspan font-weight="700">⑤ S2 — SynthesizerTrn.infer()</tspan></text>
+  <text x="40" y="340" font-size="11" fill="#6b665c">Decode S1 tokens + reference mel + sv_emb → flow.reverse() → Generator → 32 kHz waveform tensor.</text>
+
+  <line x1="440" y1="350" x2="440" y2="360" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <rect x="20" y="365" width="840" height="50" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="40" y="387" font-size="13" fill="#2f855a"><tspan font-weight="700">⑥ Encode + play</tspan> — write 32 kHz wav, transcode to mp3, afplay</text>
+  <text x="40" y="405" font-size="11" fill="#6b665c">Output to ~/tts/_out/ with cached path; history line appended to ~/tts/_out/history.jsonl.</text>
+
+  <line x1="440" y1="415" x2="440" y2="425" stroke="#2f855a" stroke-width="2" marker-end="url(#ari)"/>
+
+  <text x="40" y="445" font-size="11" fill="#6b665c">Total wall-clock on Apple Silicon ≈ 5–8 s for a 5-second sentence (S1 dominates, S2 is fast).</text>
+</svg>
+<figcaption>Figure 6.1 — End-to-end inference. The whole pipeline is ~250 ms of Python overhead plus ~5 s of S1 sampling plus ~1 s of S2 decoding plus ~500 ms of mp3 encoding, on an M-series chip.</figcaption>
+</figure>
+
+<h3>Step 1 — CLI dispatch</h3>
+
+<p>The user-facing entry point is the executable <code>~/tts/bin/tts</code>, a 100-line argparse shim that lazy-imports <code>tw_synth.py</code> to keep <code>--help</code> fast. <span class="cite">~/tts/bin/tts:1-80</span></p>
+
+<pre><code><span class="c"># ~/tts/bin/tts</span>
+p.add_argument(<span class="s">"text"</span>, nargs=<span class="s">"?"</span>, <span class="f">help</span>=<span class="s">"Text to synthesize (POJ)."</span>)
+p.add_argument(<span class="s">"--no-sandhi"</span>, action=<span class="s">"store_true"</span>,
+               <span class="f">help</span>=<span class="s">"Skip sandhi v1 preprocessor (default: apply)."</span>)
+p.add_argument(<span class="s">"--seed"</span>, <span class="f">type</span>=<span class="k">int</span>, default=<span class="n">42</span>)
+p.add_argument(<span class="s">"--ref"</span>, <span class="f">help</span>=<span class="s">"Override reference clip"</span>)
+</code></pre>
+
+<p>Internally this delegates to <code>tw_synth.synthesize()</code>, which is a thin wrapper around <code>_lang_router/router.synthesize()</code> — the per-sentence language router added on 2026-05-26. <span class="cite">~/tts/bin/tw_synth.py</span> / <span class="cite">~/tts/_lang_router/router.py:1-30</span></p>
+
+<p>The router detects whether the input is pure POJ (Latin + TW diacritics, no Han), pure Han, or mixed, and dispatches to the appropriate TTS stack. The Taiwanese stack is the one we've been describing all along:</p>
+
+<pre><code><span class="c"># ~/tts/_lang_router/router.py L51-56</span>
+TW_S1  = ROOT / <span class="s">"_s1_trilingual/arm_A_e15_trilingual.ckpt"</span>
+TW_S2  = ROOT / <span class="s">"tw_finetune_synthetic/s2_logs_r4/s2_full_15.pth"</span>
+TW_REF = ROOT / <span class="s">"tw_recording/wavs_norm/001.wav"</span>
+TW_REF_TEXT = <span class="s">"{tw:I hit ê lâng tō sī bô-liōng, bē-kham-tit khuànn lâng hó.}"</span>
+DEFAULT_SEED = <span class="n">42</span>
+</code></pre>
+
+<p>The ZH stack uses different weights (the older Mandarin-specialized <code>s1_mixed_zh-e9_arpa_restored_1033.ckpt</code> + <code>s2_G_90_1033.pth</code>, with proper retroflex consonants and <code>ref_longfeng.wav</code>) — see <span class="cite">_lang_router/router.py:57-66</span>.</p>
+
+<h3>Step 2 — Sandhi v1 preprocessor (TW only)</h3>
+
+<p>Taiwanese Hokkien is tonal. Each syllable has a citation tone (T1–T8). When syllables combine into phrases, <em>non-final</em> syllables undergo <em>tone sandhi</em> — their surface tone is determined by position, not by what the writing system records. The Taiwanese sandhi cycle (shipped at <span class="cite">sandhi_preprocessor.py:54-68</span>):</p>
+
+<pre><code><span class="c"># sandhi_preprocessor.py — apply_sandhi() default config</span>
+T1 → T7         <span class="c"># high level → mid level</span>
+T2 → T3         <span class="c"># t2_target = 3 by default</span>
+T3 → T2
+T4 (-h)   → T2  <span class="c"># drop -h, add acute</span>
+T4 (-ptk) → T8
+T5 → T7         <span class="c"># t5_target = 7 (northern), default</span>
+T7 → T3         <span class="c"># DISABLED by default — see HISTORY NOTE 2</span>
+T8 (-h)   → T3
+T8 (-ptk) → T4
+</code></pre>
+
+<p>The user's r4 e15 S2 was trained on citation-POJ labels paired with sandhi'd audio (a label/audio mismatch that took half the project to discover). The sandhi preprocessor at <em>inference</em> rewrites the input tones so they match what the model heard in training. Breeze-ASR CER dropped from <strong>8.89% → 4.44%</strong> when the preprocessor was first introduced.</p>
+
+<p>Why "v1"? Because the user ablated all 13 togglable flags and the default v1 configuration is at a local optimum on the canonical 5-sentence eval. Two notable history notes:</p>
+
+<div class="callout">
+<h4>The two silent regressions</h4>
+<ul>
+  <li><strong><code>citation_t3_remap</code> defaulted to <code>True</code> until 2026-05-22</strong> — this is the "v2" calibration that regressed at r4 e17. Every caller of <code>apply_sandhi(poj)</code> without explicit kwargs was running the regression. Default flipped to <code>False</code> in <span class="cite">sandhi_preprocessor.py:33</span>.</li>
+  <li><strong><code>t7_to_t3</code> defaulted to <code>True</code> until 2026-05-23</strong> — long-content ablation showed T7→T3 sandhi on non-final T7 syllables actively hurt r4 e15 (POJ-CER 19.48% → 15.43% with it off). Default flipped to <code>False</code> in <span class="cite">sandhi_preprocessor.py:21</span>. The canonical 5-sentence test is byte-identical either way — a narrow eval set hid this bug for weeks.</li>
+</ul>
+</div>
+
+<h3>Step 3 — g2p (POJ → phoneme tokens)</h3>
+
+<p>The g2p module is <span class="cite">text/taiwanese.py</span>. Each POJ syllable is decomposed into up to 3 tokens:</p>
+
+<pre><code>tw_&lt;initial&gt;        <span class="c"># 17 initials: p ph b m t th n l k kh g ng h ts tsh s j</span>
+tw_&lt;final&gt;          <span class="c"># 277 possible nucleus+coda combinations</span>
+tw_T&lt;tone&gt;          <span class="c"># tones T1..T9</span>
+</code></pre>
+
+<p>For the syllable "tńg" (T2, "to return"): the initial is <code>t</code>, the nucleus+coda is <code>ng</code>, and the tone diacritic ◌́ marks T2 → tokens become <code>tw_t</code> + <code>tw_ng</code> + <code>tw_T2</code>. Syllables with zero initial (<code>á</code>) emit only [final, tone]. Syllabic m/ng (<code>m̄</code>) emit [final, tone] with final = "m" or "ng". <span class="cite">text/taiwanese.py:24-50</span></p>
+
+<p>Token-to-ID lookup goes through <code>cleaned_text_to_sequence()</code>:</p>
+
+<pre><code><span class="c"># text/__init__.py L16-32</span>
+<span class="k">def</span> <span class="f">cleaned_text_to_sequence</span>(cleaned_text, version=<span class="k">None</span>):
+    <span class="k">if</span> version <span class="k">in</span> (<span class="s">"v2tw"</span>, <span class="s">"v2ProTw"</span>, <span class="s">"v2ProPlusTw"</span>):
+        phones = [_symbol_to_id_v2_tw[s] <span class="k">for</span> s <span class="k">in</span> cleaned_text]
+    <span class="k">else</span>:
+        phones = [_symbol_to_id_v2[s] <span class="k">for</span> s <span class="k">in</span> cleaned_text]
+    <span class="k">return</span> phones
+</code></pre>
+
+<h3>Step 4 — S1 forward (text → semantic tokens)</h3>
+
+<p>S1 builds the four-segment input from §3 — reference text phonemes + BERT, reference semantic tokens (pre-extracted from the reference wav), target text phonemes + BERT — and runs <code>infer()</code> with the user's seed (default 42) and <code>top_k=5</code> (default in <span class="cite">configs/s1longer.yaml:32</span>). The model autoregressively samples up to 1500 semantic tokens, stopping early on EOS.</p>
+
+<h3>Step 5 — S2 forward (semantic tokens + ref → wave)</h3>
+
+<p>S2's inference path is structurally the mirror of training. The model:</p>
+<ol>
+  <li>Encodes the reference mel through <code>ref_enc</code> → speaker embedding <code>g_e</code>.</li>
+  <li>For v2Pro, fuses with eres2net <code>sv_emb</code> (20480-d).</li>
+  <li>Runs the S1-generated semantic tokens + target phonemes through <code>enc_p</code> (the TextEncoder + MRTE block) → prior parameters <code>(m_p, logs_p)</code>.</li>
+  <li>Samples <code>z_p ~ N(m_p, exp(logs_p))</code>.</li>
+  <li>Inverts the flow: <code>z = flow.reverse(z_p, g_e)</code>.</li>
+  <li>Decodes through the HiFi-GAN generator: <code>wav = dec(z, g_e)</code>.</li>
+</ol>
+
+<p>One pass. No autoregression. Fast — typically &lt; 1 s for a 5-s utterance on Apple Silicon (or 3.1× faster via the MLX port in the <code>sovits-mlx</code> repo).</p>
+
+<h3>The ref-001 selection — why this clip works well</h3>
+
+<p>The TW production reference is <code>~/tts/tw_recording/wavs_norm/001.wav</code>, content "I hit ê lâng tō sī bô-liōng, bē-kham-tit khuànn lâng hó." (an 8-second sentence chosen as the canonical reference). This particular clip works well because (a) it covers a wide tone range, (b) the user's normalization pass produced clean −23 LUFS audio with no clipping, and (c) the content is naturally sandhi'd, so the reference semantic tokens have the right prosodic prior.</p>
+
+<p>Reference selection matters more than people assume. The reference clip determines the speaker timbre, the microphone color, the room reverberation, and — through the MRTE module's cross-attention — partially the prosody of the output. Picking a bad reference (clipped audio, unusual content, or a different room) systematically degrades output quality even with perfect weights.</p>
+
+<h3>Worked example — full trace for "Guá beh tńg-khì--ah." (我要回家了)</h3>
+
+<p>One end-to-end inference trace, step by step. This is the kind of dry-run worth doing in a debugger the first time you touch the codebase.</p>
+
+<table>
+<thead><tr><th>Step</th><th>What enters</th><th>What leaves</th></tr></thead>
+<tbody>
+<tr><td>① CLI dispatch</td><td><code>tts "Guá beh tńg-khì--ah."</code></td><td>router detects POJ → loads <code>TW_S1</code>, <code>TW_S2</code>, <code>TW_REF</code> from <code>_lang_router/router.py</code></td></tr>
+<tr><td>② Sandhi v1</td><td><code>Guá beh tńg-khì--ah.</code> (citation tones)</td><td><code>Guā bé tǹg-khì--ah.</code> — T2→T3 on <code>Guá</code> + <code>tńg</code>, T4(-h)→T2 on <code>beh</code>; final <code>khì</code> and clitic <code>--ah</code> unchanged</td></tr>
+<tr><td>③ g2p</td><td><code>Guā bé tǹg-khì--ah</code></td><td>15 phoneme tokens: <code>[tw_g, tw_ua, tw_T7, tw_b, tw_e, tw_T2, tw_t, tw_ng, tw_T3, tw_kh, tw_i, tw_T3, tw_a, tw_T1, tw_h]</code> → 15 integer IDs from <code>_symbol_to_id_v2_tw</code></td></tr>
+<tr><td>④ S1.infer()</td><td>15 target phoneme IDs + 38 ref text IDs + 200 ref semantic IDs + BERT features</td><td>~70 semantic token IDs (autoregressive, top-k=5, EOS at step ~70)</td></tr>
+<tr><td>⑤ S2.infer()</td><td>70 semantic IDs + 15 target phonemes + ref mel + sv_emb (20480-d)</td><td>waveform tensor <code>shape (1, ~90 000)</code> at 32 kHz ≈ 2.8 s of audio</td></tr>
+<tr><td>⑥ Encode + play</td><td>waveform</td><td>write to <code>~/tts/_out/&lt;hash&gt;.mp3</code>, <code>afplay</code></td></tr>
+</tbody>
+</table>
+
+<p>Total wall-clock on an M2: ~4 s (S1 ~3 s for 70 tokens, S2 ~0.6 s, ~400 ms of mp3 encoding + IO). At each numbered boundary you can checkpoint the tensor in a debugger. The most common per-step failure modes:</p>
+
+<ul>
+  <li><strong>② wrong sandhi flag set</strong> → input tones don't match what S2 was trained on → audibly wrong tones, but lossy proxy CER may not flag it.</li>
+  <li><strong>③ OOV character</strong> (e.g. an unusual POJ syllable not in the 301 TW tokens) → <code>KeyError</code> in <code>cleaned_text_to_sequence</code>. Easy to catch.</li>
+  <li><strong>④ S1 hits its 1500-token max length</strong> → utterance silently truncated, last syllable cut off mid-vowel. Sometimes hard to notice until you read the wav.</li>
+  <li><strong>⑤ ref mel shape mismatch with sv_emb</strong> → voice in output drifts from the reference. Symptom: "the voice sounds different on this run."</li>
+</ul>
+
+<h3>Audio examples</h3>
+
+<p>The canonical 5-sentence TW eval, generated by the production stack described above:</p>
+
+<table>
+<thead><tr><th>POJ input</th><th>Mandarin gloss</th><th>Audio</th></tr></thead>
+<tbody>
+<tr><td><code>Lí tsia&#803;h-pá--bē?</code></td><td>你吃飽了沒</td><td><audio controls src="../../tw_samples/demo_01_li_tsiah_pa_be.mp3">demo_01</audio></td></tr>
+<tr><td><code>Kin-á-ji&#803;t thinn-khì tsiok hó.</code></td><td>今天天氣很好</td><td><audio controls src="../../tw_samples/demo_02_kin_a_jit_thinn_khi.mp3">demo_02</audio></td></tr>
+<tr><td><code>Guá beh tńg-khì--ah.</code></td><td>我要回家了</td><td><audio controls src="../../tw_samples/demo_03_gua_beh_tng_khi_ah.mp3">demo_03</audio></td></tr>
+<tr><td><code>Lí khì tó-uī?</code></td><td>你去哪裡</td><td><audio controls src="../../tw_samples/demo_04_li_khi_to_ui.mp3">demo_04</audio></td></tr>
+<tr><td><code>To&#803;h-siā lí.</code></td><td>謝謝你</td><td><audio controls src="../../tw_samples/demo_05_toh_sia_li.mp3">demo_05</audio></td></tr>
+</tbody>
+</table>
+
+<p style="font-size:13px;color:var(--muted)">(Files live at <code>~/tts/GPT-SoVITS/tw_samples/demo_*.mp3</code>. If your browser doesn't play them, open directly.)</p>
+</section>
+
+<hr class="section">
+
+<section id="s7">
+<h2><span class="num">7.</span> TW specialization</h2>
+<p class="sub">The user's specific journey — how POJ becomes 301 new tokens, why the corpus mismatch matters, and what the 4.44% CER number actually means.</p>
+
+<h3>The TW vocab — 1033 = 732 + 301</h3>
+
+<p>The Mandarin-only S1 vocab is 732 tokens, defined in <span class="cite">text/symbols2.py</span>. The Taiwanese-aware vocab is 1033 tokens — exactly the Mandarin 732 followed by 301 new <code>tw_*</code>-prefixed phonemes. Critically, <strong>this is a strict prefix extension</strong>: the first 732 rows of <code>symbols2_tw.symbols</code> are byte-identical to the first 732 rows of <code>symbols2.symbols</code>.</p>
+
+<p>The construction (<span class="cite">text/symbols2_tw.py:822-836</span>):</p>
+
+<pre><code><span class="c"># text/symbols2_tw.py</span>
+<span class="c"># (above this block: reproduce the exact 732 zh entries character-for-character)</span>
+
+<span class="k">try</span>:
+    <span class="k">from</span> text.taiwanese <span class="k">import</span> get_taiwanese_symbols <span class="k">as</span> _get_tw_syms
+<span class="k">except</span> ImportError:
+    _sys.path.insert(<span class="n">0</span>, _os.path.dirname(__file__))
+    <span class="k">from</span> taiwanese <span class="k">import</span> get_taiwanese_symbols <span class="k">as</span> _get_tw_syms
+
+_tw_syms = _get_tw_syms()
+_existing = <span class="f">set</span>(symbols)
+<span class="k">for</span> _t <span class="k">in</span> _tw_syms:
+    <span class="k">if</span> _t <span class="k">not</span> <span class="k">in</span> _existing:
+        symbols.append(_t)
+        _existing.add(_t)
+</code></pre>
+
+<p>The pre-2026-05-07 history is worth noting: until that refactor, <code>symbols2.py</code> was reused for both zh and tw and gated behind an env-var <code>GPT_SOVITS_INCLUDE_TW</code>. Forgetting to set the gate would silently resize <code>text_embedding</code> (732↔1033) — and <code>strict=False</code> ckpt loading would then drop the embedding param entirely and leave it random-init, poisoning zh inference. The env-var gate was removed in favor of physical file isolation: pick the vocab by importing this file vs <code>symbols2.py</code>. <span class="cite">text/symbols2_tw.py — header comment, lines 1-18</span></p>
+
+<figure>
+<svg viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" aria-label="TW vocab extension">
+  <text x="20" y="22" font-size="14" font-weight="700">TW vocab extension — symbols2_tw.symbols</text>
+
+  <!-- 732 zh block -->
+  <rect x="20" y="40" width="600" height="100" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="320" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#2b6cb0">rows 0..731 — base zh vocab</text>
+  <text x="320" y="88" text-anchor="middle" font-size="12" fill="#1a3a52">byte-identical to symbols2.symbols</text>
+  <text x="320" y="106" text-anchor="middle" font-size="11" fill="#6b665c">[ "AA", "EE", "OO", "b", "c", ..., "_" ]   <-- pinyin initials, finals, special tokens</text>
+  <text x="320" y="124" text-anchor="middle" font-size="11" fill="#6b665c">embedding rows in ckpt: never moved when we extend</text>
+
+  <!-- 301 tw block -->
+  <rect x="630" y="40" width="240" height="100" fill="#fdebd0" stroke="#c05621"/>
+  <text x="750" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#c05621">rows 732..1032 — TW</text>
+  <text x="750" y="88" text-anchor="middle" font-size="12" fill="#5a2d10">301 new tokens, all tw_-prefixed</text>
+  <text x="750" y="106" text-anchor="middle" font-size="11" fill="#6b665c">tw_p, tw_ph, tw_ts, ..., tw_iauh, tw_T1..T9</text>
+  <text x="750" y="124" text-anchor="middle" font-size="11" fill="#6b665c">appended at the end → no ID collision</text>
+
+  <!-- annotation arrows -->
+  <line x1="100" y1="155" x2="320" y2="155" stroke="#2b6cb0" stroke-width="1"/>
+  <line x1="100" y1="155" x2="100" y2="145" stroke="#2b6cb0" stroke-width="1"/>
+  <line x1="320" y1="155" x2="320" y2="145" stroke="#2b6cb0" stroke-width="1"/>
+  <text x="210" y="175" text-anchor="middle" font-size="11" fill="#2b6cb0">732 zh phonemes</text>
+
+  <line x1="640" y1="155" x2="860" y2="155" stroke="#c05621" stroke-width="1"/>
+  <line x1="640" y1="155" x2="640" y2="145" stroke="#c05621" stroke-width="1"/>
+  <line x1="860" y1="155" x2="860" y2="145" stroke="#c05621" stroke-width="1"/>
+  <text x="750" y="175" text-anchor="middle" font-size="11" fill="#c05621">301 tw phonemes</text>
+
+  <!-- example -->
+  <rect x="20" y="210" width="850" height="150" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="40" y="232" font-size="13" font-weight="700">Example: how "tńg" (T2, "to return") becomes 3 tokens</text>
+
+  <text x="40" y="258" font-size="12" font-family="SF Mono, monospace">POJ syllable: tńg</text>
+  <text x="40" y="278" font-size="12" font-family="SF Mono, monospace">unicodedata.normalize('NFD', 'tńg')  →  t + n + ◌́ + g</text>
+  <text x="40" y="298" font-size="12" font-family="SF Mono, monospace">  - initial: 't'      → tw_t       → id 891</text>
+  <text x="40" y="316" font-size="12" font-family="SF Mono, monospace">  - final:   'ng'      → tw_ng      → id 945</text>
+  <text x="40" y="334" font-size="12" font-family="SF Mono, monospace">  - tone:    T2 (◌́)    → tw_T2      → id 1021</text>
+  <text x="40" y="352" font-size="11" fill="#6b665c">All three IDs are in the 732..1032 range — distinct from any zh ID.</text>
+</svg>
+<figcaption>Figure 7.1 — TW vocab extension. The 732 zh rows are reserved (never moved); the 301 tw rows are appended at the end. This layout makes the embedding transplant of §5 possible.</figcaption>
+</figure>
+
+<h3>POJ phoneme inventory in detail</h3>
+
+<p>The 17 initials (<span class="cite">text/taiwanese.py:33</span>):</p>
+
+<p class="eq">p, ph, b, m, t, th, n, l, k, kh, g, ng, h, ts, tsh, s, j</p>
+
+<p>Plus zero-initial syllables. Nucleus inventory:</p>
+
+<p class="eq">iau, oai, uai, ai, au, ia, io, iu, oa, oe, ua, ue, ui, er, ir, oo, a, e, i, o, u</p>
+
+<p>Codas (suffixes):</p>
+
+<p class="eq">∅, m, n, ng, p, t, k, h, nn, mh, nh, ngh, nnh</p>
+
+<p>Plus syllabic nasals <code>m, ng, mh, ngh</code>. Cross-product of nuclei × codas (after filtering for legal combinations) = 277 finals.</p>
+
+<p>Tones T1–T9 (T6 is unused in modern Taiwanese; T9 is reserved for special cases). The tone is read from the POJ diacritic via NFD decomposition:</p>
+
+<pre><code><span class="c"># text/taiwanese.py — _normalize_syllable()</span>
+nfd = unicodedata.normalize(<span class="s">'NFD'</span>, syl.lower())
+<span class="k">for</span> ch <span class="k">in</span> nfd:
+    <span class="k">if</span> ch <span class="k">in</span> _TONE_DIACRITIC:
+        tone = _TONE_DIACRITIC[ch]
+    <span class="k">elif</span> unicodedata.combining(ch):
+        <span class="k">continue</span>
+    <span class="k">else</span>:
+        out.append(ch)
+</code></pre>
+
+<p>The diacritic-to-tone map: ◌́ → T2, ◌̀ → T3, ◌̂ → T5, ◌̄ → T7, ◌̍ → T8, no mark → T1. Final <code>-h/-p/-t/-k</code> with no diacritic disambiguates T4 from T8. The vertical line ◌̍ used in T8 was a long-standing source of pain — POJ documents differ on whether to write <code>o&#807;</code> or <code>o&#778;</code> for the unique POJ vowel <code>oo</code>, and the parser handles both via the U+0358 combining-dot fallback at <span class="cite">text/taiwanese.py:138-150</span>.</p>
+
+<h3>The sheet.csv mismatch — and why it works anyway</h3>
+
+<p>The user's 300-wav corpus was recorded from a Google Sheet where each row had a POJ transcript and the user read it aloud. The transcripts in the sheet were <strong>citation POJ</strong> (the form you read on the page). What the user said when recording was <strong>sandhi'd POJ</strong> (the form you actually pronounce). For example:</p>
+
+<table>
+<thead><tr><th>Sheet label</th><th>What was actually recorded</th></tr></thead>
+<tbody>
+<tr><td><code>tńg-khì</code> (T2 + T3)</td><td>spoken as <code>tng3-khì</code> — T2 sandhi'd to T3 before final T3</td></tr>
+<tr><td><code>tsia&#803;h-pá</code> (T8 + T2)</td><td>spoken as <code>tsia&#803;h2-pá</code> — non-final T8h sandhi'd to T3</td></tr>
+</tbody>
+</table>
+
+<p>This is an <strong>ambiguous training mapping</strong>: from a citation-tone token sequence to an audio realization that doesn't match the tones in the label. A naïve model would split the difference — sometimes producing citation tones, sometimes sandhi tones, with no way to know which.</p>
+
+<p>The mitigation was the sandhi-v1 preprocessor at <em>inference</em>: rewrite the input POJ to match what the model heard at training. Breeze-ASR CER dropped from 8.89% → 4.44%. The deeper fix was the <strong>Phase 7 S1 retrain</strong> on sandhi-aligned labels (see §5 and the journey blog) — retrain S1 such that it expects sandhi'd inputs, removing the inference-time mismatch entirely.</p>
+
+<h3>Worked example — sandhi applied to a 5-syllable utterance</h3>
+
+<p>Take <code>Guá beh tńg-khì--ah.</code> (我要回家了, "I'm going home now") and trace each syllable's tone through citation → surface form. This is exactly what <code>sandhi_preprocessor.apply_sandhi()</code> does to the input before tokenization:</p>
+
+<table>
+<thead><tr><th>Syllable</th><th>Citation tone</th><th>Position in phrase</th><th>Rule fired</th><th>Surface tone</th></tr></thead>
+<tbody>
+<tr><td><code>Guá</code></td><td>T2 (◌́)</td><td>non-final (followed by <code>beh</code>)</td><td><code>t2_target=3</code> → T2 → T3</td><td>T3 (Guā)</td></tr>
+<tr><td><code>beh</code></td><td>T4 (-h, no diacritic)</td><td>non-final</td><td>T4(-h) → T2 (drop -h, add acute)</td><td>T2 (bé)</td></tr>
+<tr><td><code>tńg</code></td><td>T2 (◌́)</td><td>non-final</td><td>T2 → T3</td><td>T3 (tǹg)</td></tr>
+<tr><td><code>khì</code></td><td>T3 (◌̀)</td><td>followed only by neutral clitic <code>--ah</code></td><td>none — clitics treat the preceding syllable as utterance-final</td><td>T3 (khì, unchanged)</td></tr>
+<tr><td><code>--ah</code></td><td>T0 (neutral)</td><td>final</td><td>none — neutral tones are never sandhi'd</td><td>T0 (--ah)</td></tr>
+</tbody>
+</table>
+
+<p>So the string actually fed to <code>cleaned_text_to_sequence()</code> is not <code>Guá beh tńg-khì--ah</code> but the rewritten <code>Guā bé tǹg-khì--ah</code>. The training audio was recorded with surface tones, so S1 expects surface tones at inference — that's the whole point of step ② in the worked-example table of §6.</p>
+
+<p>This is also where the two silent-regression defaults from §6 matter. With <code>t7_to_t3=True</code> (the old default), a T7 in non-final position would be mapped to T3. For this sentence there are no T7 citation syllables, so the output is byte-identical either way — which is exactly how the regression hid for weeks: the canonical 5-sentence eval had no T7 syllables in critical positions. The long-form audit caught it (POJ-CER 19.48% → 15.43% with it off), and the default flipped in <span class="cite">sandhi_preprocessor.py:21</span>.</p>
+
+<h3>The production stack (current)</h3>
+
+<table>
+<thead><tr><th>Component</th><th>File</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>S1 (trilingual)</td><td><code>~/tts/_s1_trilingual/arm_A_e15_trilingual.ckpt</code></td><td>arm_A e15 + base rows 0..731 transplanted (§5)</td></tr>
+<tr><td>S2 (TW r4)</td><td><code>~/tts/tw_finetune_synthetic/s2_logs_r4/s2_full_15.pth</code></td><td>r4 e15, v2ProTw, RVQ frozen</td></tr>
+<tr><td>Sandhi</td><td><code>~/tts/GPT-SoVITS/sandhi_preprocessor.py</code></td><td>v1 defaults (commit <code>ce197de</code>)</td></tr>
+<tr><td>Reference</td><td><code>~/tts/tw_recording/wavs_norm/001.wav</code></td><td>user, 8 s, sandhi'd content</td></tr>
+<tr><td>Vocab</td><td><code>text/symbols2_tw.py</code></td><td>1033 tokens (732 zh + 301 tw)</td></tr>
+<tr><td>Router</td><td><code>~/tts/_lang_router/router.py</code></td><td>per-sentence TW/ZH/EN dispatch</td></tr>
+</tbody>
+</table>
+
+<h3>The 4.44% Breeze CER number — what it really means</h3>
+
+<p>The headline number from r4 e15 + sandhi v1, evaluated on the canonical 5-sentence eval (<code>~/tts/_eval_methodology/eval_canonical/</code>) using Breeze-ASR-26 (MediaTek), is <strong>4.44% CER</strong>. This number is widely quoted internally but is deeply misleading if read at face value. Three caveats:</p>
+
+<ol>
+  <li><strong>It is partly Mandarin-translation noise, not phonetic mishearing.</strong> Breeze's training corpus is Mandarin-Taigi-aware: when transcribing TW speech, it sometimes outputs the Mandarin translation (<code>沒</code> vs <code>嗎</code>, <code>去</code> vs <code>家</code>) rather than the actual phonetic content. Those character substitutions count as edits in the CER metric, but they aren't TTS errors — they're ASR-translation choice variance. The user estimates 1–2 percentage points of the 4.44% is this artifact, not real phonetic error.</li>
+  <li><strong>It's near the ASR noise floor.</strong> Two re-runs of the same audio through Breeze-ASR-26 give different transcripts. The deltas between models that the user could clearly hear (better tones, cleaner consonants) were sometimes &lt; 1pp CER — below the ASR's own variance.</li>
+  <li><strong>Long sentences are nowhere near 4.44%.</strong> The canonical test is 5 short sentences. The 13-sentence long-content audit (<code>~/tts/_long_sandhi_ablation/</code>) puts the real long-sentence POJ-CER at <strong>~19.5%</strong>. The 4.44% number is a short-sentence-only number.</li>
+</ol>
+
+<p>The number is reported for reproducibility, not for ranking. See §8 for what evaluation methodology the user actually trusts.</p>
+</section>
+
+<hr class="section">
+
+<section id="s8">
+<h2><span class="num">8.</span> Evaluation methodology</h2>
+<p class="sub">Why ASR-based CER is misleading at the top of the quality curve — and what to trust instead.</p>
+
+<p>For most of the project the user relied on <strong>Breeze-ASR-26</strong> (MediaTek) — a Whisper-derived ASR tuned for Mandarin/Taiwanese — to compute character-error-rate (CER) against ground-truth POJ for the canonical 5-sentence eval. This gave the headline 4.44% number. Two-thirds of the way through the project the user audited the ASR more carefully and discovered three problems.</p>
+
+<h3>Problem 1 — Breeze translates rather than transcribes</h3>
+
+<p>Breeze's training data mixes Mandarin and Hokkien speech (and Hokkien-into-Mandarin translation). On Taiwanese audio it sometimes produces the Mandarin <em>gloss</em> of what was said rather than the phonetic content. Two examples from the same TTS-generated clip:</p>
+
+<figure>
+<svg viewBox="0 0 880 280" xmlns="http://www.w3.org/2000/svg" aria-label="ASR comparison">
+  <text x="20" y="22" font-size="14" font-weight="700">Same audio, two ASRs disagree on what was said</text>
+
+  <rect x="20" y="40" width="850" height="50" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="40" y="62" font-size="12">audio input: TTS-generated "<tspan font-family="SF Mono, monospace">Lí tsia&#803;h-pá--bē?</tspan>"  (POJ — "have you eaten?")</text>
+  <text x="40" y="80" font-size="11" fill="#6b665c">ground truth POJ (after sandhi v1): Lí tsia&#803;h-pá--bē</text>
+
+  <rect x="20" y="105" width="410" height="80" rx="6" fill="#fbe7e6" stroke="#9b2c2c"/>
+  <text x="40" y="125" font-size="12" font-weight="700" fill="#9b2c2c">Breeze-ASR-26 (Mandarin-aware)</text>
+  <text x="40" y="143" font-size="12" font-family="SF Mono, monospace">output: 你 吃 飽 了 沒</text>
+  <text x="40" y="161" font-size="11" fill="#6b665c">→ this is the Mandarin TRANSLATION, not Taigi text</text>
+  <text x="40" y="178" font-size="11" fill="#6b665c">→ counts as ~5 character substitutions in CER</text>
+
+  <rect x="450" y="105" width="420" height="80" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="470" y="125" font-size="12" font-weight="700" fill="#2f855a">linshoufan/whisper-small-nan-tw-pinyin</text>
+  <text x="470" y="143" font-size="12" font-family="SF Mono, monospace">output: li2 ciah8 pa2 be7</text>
+  <text x="470" y="161" font-size="11" fill="#6b665c">→ tone-marked POJ pinyin, what was actually said</text>
+  <text x="470" y="178" font-size="11" fill="#6b665c">→ alignable to ground-truth POJ token-by-token</text>
+
+  <rect x="20" y="205" width="850" height="60" rx="6" fill="#e3eef9" stroke="#2b6cb0"/>
+  <text x="40" y="225" font-size="12" font-weight="700" fill="#2b6cb0">Conclusion</text>
+  <text x="40" y="243" font-size="12">Breeze gives a CER number that conflates phonetic error with Hokkien→Mandarin translation choice variance.</text>
+  <text x="40" y="261" font-size="12">linshoufan POJ ASR aligns to the actual phones — better for ablations, worse for human-readable output.</text>
+</svg>
+<figcaption>Figure 8.1 — Same TTS audio, two ASRs. The Breeze output looks like a transcription but is partly a translation; it inflates CER for reasons unrelated to TTS quality.</figcaption>
+</figure>
+
+<h3>Problem 2 — the ASR noise floor</h3>
+
+<p>Two re-runs of the same audio through Breeze-ASR-26 give different transcripts. The user measured this: average CER between two runs on the same fixed audio set was around 0.5–1 percentage point. This is the <em>ASR's own variance</em>, not the TTS's. Comparing models whose true delta is under 1pp CER is comparing noise.</p>
+
+<p>This explains a long series of frustrating mid-project experiences: r5 e16 measured 4.44%, r5 e17 measured 12.76%, r6 e21 measured 13.97%. Some of these gaps are real (r6 was genuinely worse), some are within ASR noise (r4 vs r8 difference was &lt; 1pp and ear-indistinguishable). The user's ear gave more consistent rankings than the ASR did at the top of the quality curve.</p>
+
+<h3>Problem 3 — ASR doesn't measure tones reliably</h3>
+
+<p>Even the linshoufan POJ ASR has weak tone discrimination. T2 vs T3 vs T5 sandwich together acoustically (all are "downward" tones from different starting heights), and the ASR confuses them at &gt; 5% rate on the user's eval set. So while POJ-ASR is the right tool for measuring <em>which syllable</em> the TTS said, it's still unreliable for measuring <em>which tone</em>.</p>
+
+<p>Tones, however, are the most audibly important feature of Taiwanese. A wrong tone is more wrong than a slightly muffled consonant — it changes the word. The user's ear could catch tone errors the ASR systematically missed.</p>
+
+<h3>What the user actually trusts</h3>
+
+<p>In order of decreasing reliability:</p>
+
+<ol>
+  <li><strong>The user's ear, on a held-out test set.</strong> Slow, expensive, doesn't scale — but is the only reliable measurement of tone quality. Used as the final tie-breaker for every model selection decision in this project (e6 vs e10, arm A vs arm B, etc.).</li>
+  <li><strong>linshoufan POJ ASR for syllable-level POJ-CER.</strong> The right tool for catching regressions at the syllable level. Good for ablations.</li>
+  <li><strong>Mean Cepstral Distortion (MCD) against the ground-truth recording</strong> — directly measures spectral similarity, no ASR. Underused in this project; should be the default for any future TTS evaluation work.</li>
+  <li><strong>Breeze-ASR-26 CER.</strong> Used for the reported 4.44% number, but treated as a noisy proxy. Not a ranking signal between models with similar quality.</li>
+</ol>
+
+<div class="callout note">
+<h4>Recommendation for future evaluation</h4>
+<p>If you are evaluating TTS for a low-resource tonal language, do not rely on a single ASR's CER. Use at least two ASRs from different training lineages, plus MCD against ground-truth references, plus a held-out human evaluation panel of at least 20 random sentences. Single-number CERs near the noise floor will systematically mislead you about model rankings.</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s9">
+<h2><span class="num">9.</span> What's broken, WIP, and future</h2>
+<p class="sub">A frank inventory of dead paths, parked work, and the things actually being built right now.</p>
+
+<h3>F5-TTS-TW — retired</h3>
+
+<p>The full postmortem lives at <code>~/tts/_f5_tts_tw_POSTMORTEM.md</code>. Summary: 12 versions, all failed. The architecture-data mismatch is the controlling variable — F5-TTS expects ~100k+ hours of pretraining; the user has 16 hours. Twelve attempts shifted <em>which</em> failure mode hit (catastrophic forgetting vs no-learning-with-frozen-DiT vs NaN cascade vs vocab-density imbalance), not whether one hit. The F5-TTS-TW line is permanently retired.</p>
+
+<p>This was the project's most expensive negative result — eight months of intermittent compute, ~87 GB of checkpoints, no production output. The structural insight from §1 (two-stage with discrete tokens beats single-stage for low-resource cross-lingual extension) was paid for in F5 attempts.</p>
+
+<h3>Hakka — Phase 1 done, Phase 2 blocked</h3>
+
+<p>Following the TW success, the user started a Hakka (客家語) extension on the same architecture. Phase 1 (g2p front-end, symbols extension, corpus collection from the MoE Hakka dictionary) is complete. Phase 2 (S1 fine-tune + S2 fine-tune) is blocked on access to the HAT (Hakka Affairs Council) corpus — the existing MoE Hakka data is too small for stable training. Currently waiting on data partnership.</p>
+
+<h3>Language router — current code-switching solution</h3>
+
+<p>The most recent piece of production architecture is the <strong>per-sentence language router</strong> at <code>~/tts/_lang_router/router.py</code>. This is what makes <code>tts "你好。Lí hó."</code> work — the input gets segmented into TW and ZH spans (<code>spans.py</code>), each span is dispatched to the appropriate stack (TW: trilingual S1 + r4 S2; ZH: <code>e9_arpa_restored_1033</code> + <code>s2_G_90_1033</code>; EN: F5-TTS bilingual base), and the resulting waveform clips are concatenated. <span class="cite">_lang_router/router.py:1-30</span></p>
+
+<p>It works but is not perfect:</p>
+<ul>
+  <li>Voice match across spans is approximate (different models clone the speaker via different mechanisms).</li>
+  <li>Span boundaries can have audible discontinuities — there's a small crossfade in <code>spans.py</code>, not full prosodic coherence.</li>
+  <li>The EN stack uses F5-TTS's published bilingual base — voice cloned from a 24 kHz resample of the user's TW reference. This works for short EN phrases inside a TW sentence; standalone EN is shaky.</li>
+</ul>
+
+<h3>What's actually next</h3>
+
+<p>From the journey blog and the user's current code state, in rough priority:</p>
+
+<ol>
+  <li><strong>More user recordings</strong> — push toward 50–60 minutes of own-voice. Target subjective ~88/85 fluency/pronunciation (up from current ~80/75).</li>
+  <li><strong>Long-content stability</strong> — S1 occasionally collapses to silence or repeats on &gt; 60-syllable inputs. The router's per-sentence split mitigates but doesn't fix. Real long-form POJ-CER is ~19.5%, not 4.44%.</li>
+  <li><strong>MLX S1 port</strong> — S2 is already 3.1× faster via the <code>sovits-mlx</code> repo; S1 is now the slow path. Porting S1 to MLX would roughly halve end-to-end inference time on Apple Silicon.</li>
+  <li><strong>Han-character input</strong> — alongside POJ. An external Han-to-POJ converter (MoE dict is one source) lets users type Chinese characters and get TW pronunciation. Currently not implemented.</li>
+  <li><strong>Hakka Phase 2</strong> — unblocked when HAT corpus access lands.</li>
+</ol>
+
+<div class="callout">
+<h4>The cleanest single takeaway</h4>
+<p>If you read nothing else in this document, read this: <strong>for any tone, pronunciation, or word-choice issue in two-stage TTS, suspect S1 before S2</strong>. The AR model is the one picking <em>which</em> code to emit; the vocoder just renders. Four months of S2 retrains on this project taught this lesson the slow way. Now you don't have to.</p>
+</div>
+</section>
+
+<div class="footer">
+<p>Document version: 2026-05-28 · TW production edition · Authored against r4 e15 S2 + arm_A e15 trilingual S1 + sandhi v1 + ref-001.</p>
+<p>Source code citations are <span class="cite">path:line</span> references into <code>~/tts/GPT-SoVITS/</code>. All architecture claims have been verified against the running production code at the time of writing.</p>
+<p>For deeper context see the <a href="../../blog/TW_TTS_journey.md">six-month journey blog</a>, <a href="../../TAIWANESE.md">TAIWANESE.md</a>, and <a href="../../../_f5_tts_tw_POSTMORTEM.md">the F5-TTS-TW postmortem</a> (sibling repo).</p>
+</div>
+
+</main>
+</body>
+</html>

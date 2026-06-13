@@ -897,7 +897,7 @@ def get_tts_wav(
                     top_k=top_k,
                     top_p=top_p,
                     temperature=temperature,
-                    early_stop_num=hz * max_sec,
+                    early_stop_num=hz * max(max_sec, 30),  # cap-lift: was hz*max_sec, now ≥ 1500 tokens (≈60s) for long-form synthesis
                 )
                 pred_semantic = pred_semantic[:, -idx:].unsqueeze(0)
                 cache[i_text] = pred_semantic

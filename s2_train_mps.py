@@ -64,15 +64,43 @@ def main():
         worker_seed = torch.initial_seed() % 2**32
         random.seed(worker_seed)
     
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=hps.train.batch_size,
-        shuffle=True,
-        num_workers=0,
-        collate_fn=collate_fn,
-        pin_memory=False,
-        worker_init_fn=worker_init_fn,
-    )
+    # Conditional WeightedRandomSampler (gated by hps.train.weighted_sampler in
+    # the JSON config). Absent in legacy configs → behaviour unchanged. Used by
+    # v2 training to up-weight c-rows (c01..c47) vs MoE rows.
+    _ws = getattr(hps.train, 'weighted_sampler', None)
+    if _ws:
+        from torch.utils.data import WeightedRandomSampler
+        c_w = float(getattr(_ws, 'c_weight', 50.0))
+        d_w = float(getattr(_ws, 'default_weight', 0.5))
+        # train_dataset.audiopaths_sid_text items are [filename_str, phoneme_ids]
+        _weights = [c_w if it[0].startswith('c') else d_w
+                    for it in train_dataset.audiopaths_sid_text]
+        _n_c = sum(1 for w in _weights if w == c_w)
+        _n_d = len(_weights) - _n_c
+        logging.info(f"WeightedRandomSampler: {_n_c} c-rows x {c_w} + "
+                     f"{_n_d} other x {d_w} (eff ratio "
+                     f"{(_n_c*c_w)/((_n_c*c_w)+(_n_d*d_w)):.1%} c)")
+        _sampler = WeightedRandomSampler(_weights, num_samples=len(train_dataset),
+                                         replacement=True)
+        train_loader = DataLoader(
+            train_dataset,
+            batch_size=hps.train.batch_size,
+            sampler=_sampler,
+            num_workers=0,
+            collate_fn=collate_fn,
+            pin_memory=False,
+            worker_init_fn=worker_init_fn,
+        )
+    else:
+        train_loader = DataLoader(
+            train_dataset,
+            batch_size=hps.train.batch_size,
+            shuffle=True,
+            num_workers=0,
+            collate_fn=collate_fn,
+            pin_memory=False,
+            worker_init_fn=worker_init_fn,
+        )
     
     logging.info(f"Dataset: {len(train_dataset)} samples, {len(train_loader)} batches")
     

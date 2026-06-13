@@ -95,18 +95,23 @@ def _get_tts_long():
 
 
 def _apply_sandhi_v1(poj: str) -> str:
-    """Apply sandhi v1 preprocessor with the canonical defaults
-    (t7_to_t3=False, citation_t3_remap=False)."""
+    """Apply the sandhi preprocessor with standard TW connected-speech
+    defaults (T2->T1, T5->T7, citation_t3_remap=False).
+
+    Historical note: the older r4-model code path used t2_target=3
+    (an r4-specific quirk where T2->T3 trained better than the
+    canonical T2->T1).  The r4 model has been retired; this caller
+    now uses the module's standard defaults.
+    """
     sys.path.insert(0, str(REPO))
     from sandhi_preprocessor import apply_sandhi  # heavy-ish (regex tables)
     return unicodedata.normalize(
         "NFC",
         apply_sandhi(
             unicodedata.normalize("NFC", poj),
-            t2_target=3,
-            t5_target=7,
-            citation_t3_remap=False,
-            # t7_to_t3 defaults to False in the module (since 2026-05-23)
+            # t2_target, t5_target, t7_to_t3, citation_t3_remap all
+            # default to the standard TW config in sandhi_preprocessor
+            # (T2->T1, T5->T7, T7 keeps, no T3 calibration remap).
         ),
     )
 
