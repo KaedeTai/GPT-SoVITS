@@ -450,9 +450,16 @@ BREAK_BEFORE_UNLESS_PRONOUN = frozenset({
 #                      `Guá-bô-tāi` (compound bô-tāi joins pronoun)
 
 # Legacy aliases — older tests / docs may still import these names.
+# Despite the historical name, PRONOUNS is the "always forward-chain head"
+# set: tokens that never terminate a sandhi chain and let the next token
+# (even a BREAK_BEFORE_UNLESS_PRONOUN particle) chain forward. v8.10
+# (2026-06-14) adds 'kám' — strictly a question particle, not a pronoun,
+# but prosodically behaves the same: 'kám ē tòng' should chain forward as
+# kam-ē-tòng (受得了嗎) rather than break at 'kám'.
 PRONOUNS = frozenset({
     'lí', 'goá', 'guá', 'i',
     'lín', 'goán', 'guán', 'lán', 'in',
+    'kám',  # v8.10 — question particle, forward-chain like pronouns
 })
 SUBJECT_PRONOUNS = PRONOUNS
 PREPOSITIONS = PROCLITIC_STAYS_ALONE  # back-compat alias
