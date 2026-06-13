@@ -761,6 +761,16 @@ def audio_sr(audio, sr):
 cache = {}
 
 
+# ==== DBG helper for ref-leak investigation ====
+def _tts_dbg_log(tag, msg):
+    import os as _os, datetime as _dt
+    _p = _os.environ.get('S1_DEBUG_LOG')
+    if not _p: return
+    try:
+        with open(_p, 'a') as _f:
+            _f.write(f'[INFW][{tag}] {msg}\n')
+    except Exception: pass
+# ==== /DBG helper ====
 def get_tts_wav(
     ref_wav_path,
     prompt_text,
@@ -837,6 +847,15 @@ def get_tts_wav(
             codes = vq_model.extract_latent(ssl_content)
             prompt_semantic = codes[0, 0]
             prompt = prompt_semantic.unsqueeze(0).to(device)
+            try:
+                _tts_dbg_log('REF', f'ref_wav_path={ref_wav_path} sr={sr} wav16k_shape={tuple(wav16k.shape)} dur_s={wav16k.shape[0]/16000:.3f}')
+                _tts_dbg_log('REF', f'ssl_content_shape={tuple(ssl_content.shape)} dtype={ssl_content.dtype}')
+                _tts_dbg_log('REF', f'codes_shape={tuple(codes.shape)} prompt_semantic_shape={tuple(prompt_semantic.shape)}')
+                _tts_dbg_log('REF', f'prompt_semantic[:30]={prompt_semantic[:30].tolist()}')
+                _tts_dbg_log('REF', f'prompt_semantic[-10:]={prompt_semantic[-10:].tolist()}')
+                _tts_dbg_log('REF', f'prompt_text={prompt_text!r} prompt_language={prompt_language!r}')
+            except Exception as _e:
+                _tts_dbg_log('REF', f'DBG_ERR {type(_e).__name__}: {_e}')
 
     t1 = ttime()
     t.append(t1 - t0)
@@ -861,6 +880,10 @@ def get_tts_wav(
     ###s2v3暂不支持ref_free
     if not ref_free:
         phones1, bert1, norm_text1 = get_phones_and_bert(prompt_text, prompt_language, version)
+        try:
+            _tts_dbg_log('REF_TEXT', f'norm_text1={norm_text1!r} phones1_len={len(phones1)} phones1[:60]={phones1[:60]} bert1_shape={tuple(bert1.shape) if hasattr(bert1, "shape") else None}')
+        except Exception as _e:
+            _tts_dbg_log('REF_TEXT', f'DBG_ERR {type(_e).__name__}: {_e}')
 
     for i_text, text in enumerate(texts):
         # 解决输入目标文本的空行导致报错的问题
@@ -871,6 +894,11 @@ def get_tts_wav(
         print(i18n("实际输入的目标文本(每句):"), text)
         phones2, bert2, norm_text2 = get_phones_and_bert(text, text_language, version)
         print(i18n("前端处理后的文本(每句):"), norm_text2)
+        try:
+            _tts_dbg_log('TGT_TEXT', f'text={text!r} text_language={text_language!r}')
+            _tts_dbg_log('TGT_TEXT', f'norm_text2={norm_text2!r} phones2_len={len(phones2)} phones2[:60]={phones2[:60]} bert2_shape={tuple(bert2.shape) if hasattr(bert2, "shape") else None}')
+        except Exception as _e:
+            _tts_dbg_log('TGT_TEXT', f'DBG_ERR {type(_e).__name__}: {_e}')
         if not ref_free:
             bert = torch.cat([bert1, bert2], 1)
             all_phoneme_ids = torch.LongTensor(phones1 + phones2).to(device).unsqueeze(0)
@@ -880,6 +908,16 @@ def get_tts_wav(
 
         bert = bert.to(device).unsqueeze(0)
         all_phoneme_len = torch.tensor([all_phoneme_ids.shape[-1]]).to(device)
+        try:
+            _tts_dbg_log('CONCAT', f'all_phoneme_ids_shape={tuple(all_phoneme_ids.shape)} all_phoneme_len={int(all_phoneme_len.item())}')
+            _tts_dbg_log('CONCAT', f'bert_concat_shape={tuple(bert.shape)} ref_free={ref_free}')
+            if not ref_free:
+                _tts_dbg_log('CONCAT', f'phones1_len={len(phones1)} phones2_len={len(phones2)} boundary_at={len(phones1)}')
+                _tts_dbg_log('CONCAT', f'all_phoneme_ids[:60]={all_phoneme_ids[0, :60].tolist()}')
+                _tts_dbg_log('CONCAT', f'all_phoneme_ids[ref_end-5:ref_end+10]={all_phoneme_ids[0, max(0,len(phones1)-5):len(phones1)+10].tolist()}')
+                _tts_dbg_log('CONCAT', f'prompt_semantic_to_S1_shape={tuple(prompt.shape)}')
+        except Exception as _e:
+            _tts_dbg_log('CONCAT', f'DBG_ERR {type(_e).__name__}: {_e}')
 
         t2 = ttime()
         # cache_key="%s-%s-%s-%s-%s-%s-%s-%s"%(ref_wav_path,prompt_text,prompt_language,text,text_language,top_k,top_p,temperature)
@@ -899,7 +937,19 @@ def get_tts_wav(
                     temperature=temperature,
                     early_stop_num=hz * max(max_sec, 30),  # cap-lift: was hz*max_sec, now ≥ 1500 tokens (≈60s) for long-form synthesis
                 )
+                try:
+                    _full = pred_semantic
+                    _tts_dbg_log('S1_OUT', f'pred_semantic_full_shape={tuple(_full.shape)} idx={idx}')
+                    _tts_dbg_log('S1_OUT', f'pred_semantic_full[:40]={_full[0, :40].tolist() if _full.dim() == 2 else _full[0, 0, :40].tolist()}')
+                    _tts_dbg_log('S1_OUT', f'pred_semantic_full[-40:]={_full[0, -40:].tolist() if _full.dim() == 2 else _full[0, 0, -40:].tolist()}')
+                except Exception as _e:
+                    _tts_dbg_log('S1_OUT', f'DBG_ERR_pre {type(_e).__name__}: {_e}')
                 pred_semantic = pred_semantic[:, -idx:].unsqueeze(0)
+                try:
+                    _tts_dbg_log('S1_OUT', f'pred_semantic_sliced_shape={tuple(pred_semantic.shape)}')
+                    _tts_dbg_log('S1_OUT', f'pred_semantic_sliced[:40]={pred_semantic[0, 0, :40].tolist()}')
+                except Exception as _e:
+                    _tts_dbg_log('S1_OUT', f'DBG_ERR_post {type(_e).__name__}: {_e}')
                 cache[i_text] = pred_semantic
 
         t3 = ttime()

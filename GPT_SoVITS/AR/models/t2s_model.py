@@ -914,6 +914,15 @@ class Text2SemanticDecoder(nn.Module):
         if _s1_dbg_f:
             _s1_dbg_f.write(f'# infer_panel_naive start prefix_len={prefix_len} top_k={top_k} top_p={top_p} '
                             f'temperature={temperature} rep_pen={repetition_penalty} guard={_s1_loop_guard}\n')
+            # ==== DBG: dump prefix (ref) tokens, text-side embed shape, attn mask shape ====
+            try:
+                _prefix_dump = y[0, :min(40, y.shape[1])].tolist() if y is not None and y.shape[1] > 0 else []
+                _s1_dbg_f.write(f'PFX prefix_tokens[:40]={_prefix_dump}\n')
+                _s1_dbg_f.write(f'PFX x_shape={tuple(x.shape)} y_shape={tuple(y.shape)} xy_pos_shape={tuple(xy_pos.shape)} xy_attn_mask_shape={tuple(xy_attn_mask.shape) if xy_attn_mask is not None else None}\n')
+                _s1_dbg_f.write(f'PFX x_len={x_len} y_len={y_len} prefix_len={prefix_len} bsz={bsz} src_len={src_len} EOS={int(self.EOS)}\n')
+                _s1_dbg_f.flush()
+            except Exception as _e:
+                _s1_dbg_f.write(f'PFX DBG_ERR {type(_e).__name__}: {_e}\n')
         for idx in tqdm(range(1500)):
             token_counter+=1
             if xy_attn_mask is not None:
