@@ -116,22 +116,78 @@ hr.section{border:none;border-top:1px dashed var(--rule);margin:48px 0}
 .lang-switch .cur{color:var(--fg);font-weight:700}
 .lang-switch .sep{color:var(--rule);margin:0 6px}
 @media (max-width:900px){.lang-switch{position:static;display:inline-block;margin-bottom:12px}}
+
+.bigidea{background:#fff8e1;border:2px solid #f59e0b;border-radius:8px;
+  padding:18px 22px;margin:24px 0;position:relative}
+.bigidea:before{content:"白話一句";position:absolute;top:-12px;left:18px;
+  background:#f59e0b;color:#fff;font-size:11px;font-weight:700;
+  padding:2px 10px;border-radius:10px;letter-spacing:.08em}
+.bigidea p{margin:6px 0;font-size:16px;line-height:1.7}
+.analogy{background:#eff6ff;border-left:4px solid #3b82f6;
+  padding:14px 18px;margin:18px 0;border-radius:0 6px 6px 0}
+.analogy:before{content:"🔁 類比";display:block;font-size:12px;font-weight:700;
+  color:#1e40af;letter-spacing:.06em;margin-bottom:6px}
+.analogy p{margin:6px 0}
+.layered{background:#fefce8;border:1px dashed #ca8a04;border-radius:6px;
+  padding:14px 16px;margin:18px 0}
+.layered h4{margin:0 0 8px 0;font-size:14px;color:#854d0e;
+  text-transform:uppercase;letter-spacing:.06em}
+.layered .lv{margin:6px 0;padding-left:28px;position:relative}
+.layered .lv:before{position:absolute;left:0;top:0;font-weight:700;
+  font-size:12px;background:#ca8a04;color:#fff;padding:1px 7px;border-radius:8px}
+.layered .lv1:before{content:"L1"}
+.layered .lv2:before{content:"L2"}
+.layered .lv3:before{content:"L3"}
+.layered .lv1{color:#1d1c19}
+.layered .lv2{color:#3d362a}
+.layered .lv3{color:#5a4a2a}
+.cmp-table{font-size:14px}
+.cmp-table th,.cmp-table td{vertical-align:top}
+.cmp-table .yes{color:#047857;font-weight:700}
+.cmp-table .no{color:#b91c1c;font-weight:700}
+.cmp-table .mid{color:#b45309;font-weight:700}
+pre.mermaid{background:#fff;border:1px solid var(--rule);border-radius:6px;
+  padding:14px;font-family:-apple-system,sans-serif;font-size:14px;
+  line-height:1.4;text-align:center}
+.tldr{background:#f0fdf4;border-left:4px solid #15803d;padding:14px 18px;
+  margin:14px 0;border-radius:0 6px 6px 0}
+.tldr:before{content:"⏱ 三句懶人包";display:block;font-size:12px;font-weight:700;
+  color:#15803d;letter-spacing:.06em;margin-bottom:6px}
+.tldr p{margin:4px 0;font-size:15px}
+.figcap-zoom{font-size:11px;color:var(--muted);margin-top:4px}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: true, theme: 'neutral',
+      themeVariables: { fontFamily: '-apple-system, "PingFang TC", sans-serif' }});
+  }
+</script>
+
 </head>
 <body>
 
 <nav class="toc">
 <h2>目錄</h2>
-<a href="#s0" style="display:block;padding:3px 6px;color:var(--accent);font-weight:600;text-decoration:none;margin-bottom:8px;border-bottom:1px dotted var(--rule)">0. 背景知識 — ML / TTS 入門</a>
+<a href="#s_intro" style="display:block;padding:3px 6px;color:var(--accent);font-weight:600;text-decoration:none;margin-bottom:4px">序. 這是什麼?為什麼存在?</a>
+<a href="#s_compare" style="display:block;padding:3px 6px;color:var(--accent);font-weight:600;text-decoration:none;margin-bottom:4px">序. 跟其他 TTS 有什麼不同</a>
+<a href="#s0" style="display:block;padding:3px 6px;color:var(--accent);font-weight:600;text-decoration:none;margin-bottom:4px">0. 背景知識 — ML / TTS 入門</a>
+<a href="#s_core" style="display:block;padding:3px 6px;color:var(--accent);font-weight:600;text-decoration:none;margin-bottom:4px">0.5 核心概念 — semantic codes / VQ / AR vs NAR</a>
+<a href="#s_walk" style="display:block;padding:3px 6px;color:var(--accent);font-weight:600;text-decoration:none;margin-bottom:8px;border-bottom:1px dotted var(--rule)">0.9 一句話的旅行 — pipeline 走一遍</a>
 <ol>
   <li><a href="#s1">概觀與設計哲學</a></li>
   <li><a href="#s2">語意符記橋接</a></li>
   <li><a href="#s3">S1：自迴歸 GPT（文字 → 符記）</a></li>
   <li><a href="#s4">S2：SoVITS（符記 → 波形）</a></li>
+  <li><a href="#s_voice">Voice Clone 怎麼運作</a></li>
   <li><a href="#s5">訓練流程</a></li>
+  <li><a href="#s_train_own">如何訓練自己的聲音</a></li>
   <li><a href="#s6">推理流程</a></li>
+  <li><a href="#s_router">語言路由器與 OOD 加速</a></li>
   <li><a href="#s7">台語特化</a></li>
+  <li><a href="#s_sandhi">Sandhi 為什麼難 — 連讀變調入門</a></li>
   <li><a href="#s8">評估方法</a></li>
+  <li><a href="#s_stack">現行 production stack</a></li>
   <li><a href="#s9">壞掉的 / 進行中 / 未來</a></li>
 </ol>
 <div class="sub" style="margin-top:24px">
@@ -149,6 +205,176 @@ hr.section{border:none;border-top:1px dashed var(--rule);margin:48px 0}
 <div class="sub">一份針對台語（Tâi-gí）生產堆疊註解過的兩階段神經 TTS 解析 — 描述這個 repo 裡的系統實際上是如何運作的，並附上指向 <code>~/tts/GPT-SoVITS/</code> 的程式碼引用。</div>
 <div class="meta">版本：TW production（r4 e15 S2 + arm_A e15 三語 S1 + sandhi v1 + ref-001）。預估閱讀時間 ≈ 45–60 分鐘（含背景入門）。所有架構層面的主張都附上 <span class="cite">path:line</span> 級的程式碼引用作為依據。</div>
 </header>
+
+
+<section id="s_intro">
+<h2><span class="num">序.</span> 這是什麼?為什麼存在?</h2>
+<p class="sub">一份給完全沒看過這個 codebase 的人讀的「兩段白話版」。</p>
+
+<div class="bigidea">
+<p><strong>GPT-SoVITS 是一個「拿一段你錄的聲音、輸入文字、它就用你的聲音講出來」的 TTS 系統。</strong>它的特別之處在於:它把這件事拆成兩個子模型 — 第一個負責「決定該講出什麼聲音」(像是樂譜),第二個負責「把樂譜彈成聲音」(像是樂手)。這個拆法讓擴充到新語言(像是台語)從原本的「重新訓練整個系統」變成「只動其中一小塊」。</p>
+<p>這份文件是為了一個具體目標而存在:把這個 codebase 擴充到台語(Taiwanese / Tâi-gí / Hokkien)。台語比華語難 — 它有八個聲調、有一套「字面寫的調」跟「實際唸出來的調」不一樣的<em>連讀變調</em>規則、預訓練模型完全沒看過台語。文件記錄了哪些設計決定讓這件事行得通,以及哪些雷踩過、流血過。</p>
+</div>
+
+<div class="tldr">
+<p><strong>如果你只看三句:</strong></p>
+<p>① 系統有兩個模型:S1 (像作曲家,寫出聲音的「樂譜」) + S2 (像樂手,照樂譜彈奏出來)。</p>
+<p>② 中間的「樂譜」是離散的整數序列 — 這個離散性質讓擴充新語言比連續訊號簡單十倍。</p>
+<p>③ 聲調聽起來怪 → 怪 S1;聲音糊掉 → 怪 S2。這條規則撐起了整個專案的 debug 流程。</p>
+</div>
+
+<h3>誰會想讀這份文件</h3>
+
+<ul>
+  <li><strong>想自己做 TTS 但不知道從哪開始的人</strong> — §0 (ML 入門) + §0.5 (核心概念) + §0.9 (pipeline 走一遍) 就夠。</li>
+  <li><strong>想 clone 自己聲音的人</strong> — 跳到 §Voice Clone 跟 §如何訓練自己的聲音。</li>
+  <li><strong>想把這個系統擴充到新語言(像粵語、客語、日語方言)的人</strong> — 從 §2 (語意符記橋接) 開始,然後仔細讀 §5 (訓練流程) 跟 §7 (台語特化)。</li>
+  <li><strong>已經懂 GPT 與 VITS,只想看實作細節的人</strong> — 從 §1 開始,§0 全部跳過。</li>
+</ul>
+
+<figure>
+<svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" aria-label="High-level system at a glance">
+  <defs>
+    <marker id="ai0" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <text x="440" y="28" text-anchor="middle" font-size="15" font-weight="700">一張圖看完整個系統</text>
+
+  <rect x="40" y="50" width="160" height="70" rx="8" fill="#f4ebd3" stroke="#b7791f" stroke-width="2"/>
+  <text x="120" y="78" text-anchor="middle" font-size="13" font-weight="700">使用者輸入</text>
+  <text x="120" y="98" text-anchor="middle" font-size="12" fill="#6b665c">"Lí tsia̍h-pá--bē?"</text>
+  <text x="120" y="113" text-anchor="middle" font-size="11" fill="#6b665c">(你吃飽了沒?)</text>
+
+  <rect x="240" y="40" width="180" height="90" rx="8" fill="#e3eef9" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="330" y="65" text-anchor="middle" font-size="14" font-weight="700" fill="#2b6cb0">S1 — 作曲家</text>
+  <text x="330" y="84" text-anchor="middle" font-size="11" fill="#1a3a52">看文字 → 想像該怎麼唸</text>
+  <text x="330" y="100" text-anchor="middle" font-size="11" fill="#1a3a52">輸出一串「聲音樂譜」</text>
+  <text x="330" y="118" text-anchor="middle" font-size="10" fill="#6b665c">(自迴歸 GPT,慢但聰明)</text>
+
+  <rect x="460" y="40" width="180" height="90" rx="8" fill="#fdebd0" stroke="#c05621" stroke-width="2"/>
+  <text x="550" y="65" text-anchor="middle" font-size="14" font-weight="700" fill="#c05621">S2 — 樂手</text>
+  <text x="550" y="84" text-anchor="middle" font-size="11" fill="#5a2d10">照樂譜彈,加上你的音色</text>
+  <text x="550" y="100" text-anchor="middle" font-size="11" fill="#5a2d10">輸出 32 kHz 波形</text>
+  <text x="550" y="118" text-anchor="middle" font-size="10" fill="#6b665c">(非自迴歸 vocoder,快)</text>
+
+  <rect x="680" y="50" width="160" height="70" rx="8" fill="#e6f1e7" stroke="#2f855a" stroke-width="2"/>
+  <text x="760" y="78" text-anchor="middle" font-size="13" font-weight="700">音檔</text>
+  <text x="760" y="98" text-anchor="middle" font-size="12" fill="#6b665c">.wav / .mp3</text>
+  <text x="760" y="113" text-anchor="middle" font-size="11" fill="#6b665c">(可以播出來聽)</text>
+
+  <line x1="200" y1="85" x2="240" y2="85" stroke="#2f855a" stroke-width="2.5" marker-end="url(#ai0)"/>
+  <line x1="420" y1="85" x2="460" y2="85" stroke="#2f855a" stroke-width="2.5" marker-end="url(#ai0)"/>
+  <line x1="640" y1="85" x2="680" y2="85" stroke="#2f855a" stroke-width="2.5" marker-end="url(#ai0)"/>
+
+  <text x="330" y="155" text-anchor="middle" font-size="11" fill="#6b665c">中介產物:離散整數序列</text>
+  <text x="330" y="170" text-anchor="middle" font-size="11" fill="#6b665c" font-family="SF Mono, monospace">[372, 812, 812, 5, 147, ...]</text>
+
+  <rect x="290" y="200" width="290" height="70" rx="8" fill="#fff" stroke="#6b665c" stroke-dasharray="4 4"/>
+  <text x="435" y="222" text-anchor="middle" font-size="13" font-weight="700">參考音檔 (你的聲音, 3-10 秒)</text>
+  <text x="435" y="240" text-anchor="middle" font-size="11" fill="#6b665c">告訴 S1 該用什麼語氣,告訴 S2 該用什麼音色</text>
+  <text x="435" y="256" text-anchor="middle" font-size="11" fill="#6b665c">這就是「voice clone」的來源</text>
+
+  <line x1="380" y1="200" x2="340" y2="130" stroke="#6b665c" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ai0)"/>
+  <line x1="500" y1="200" x2="550" y2="130" stroke="#6b665c" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ai0)"/>
+
+  <text x="40" y="305" font-size="11" fill="#6b665c">藍色 = S1 (作曲家) · 橘色 = S2 (樂手) · 綠色箭頭 = 主資料流 · 虛線 = 條件輸入</text>
+</svg>
+<figcaption>圖 序.1 — 整個系統 30 秒讀完版。後面所有章節都是這張圖的展開。</figcaption>
+</figure>
+
+<div class="analogy">
+<p><strong>把 S1 想成<em>作曲家</em>,S2 想成<em>樂手</em>。</strong></p>
+<p>給作曲家一句歌詞,他會寫出每個音符要多高、多長、什麼音色 — 一張樂譜(在這裡就是 25 個整數/秒的序列)。樂手拿到樂譜,加上一段「你想要的音色 demo」(你自己錄的聲音),就照著樂譜彈出來。</p>
+<p>所以「聲調唸錯了」是作曲家寫錯譜 — 怪 S1。「聲音模糊有電音感」是樂手彈得糊 — 怪 S2。這個劃分讓你 debug 時不會在錯誤的地方挖。</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s_compare">
+<h2><span class="num">序.</span> 跟其他 TTS 有什麼不同</h2>
+<p class="sub">如果你聽過 VITS、F5-TTS、XTTS-v2、ElevenLabs、Coqui — 這個比較表告訴你 GPT-SoVITS 在光譜上的哪個位置。</p>
+
+<table class="cmp-table">
+<thead>
+<tr>
+  <th style="width:14%">系統</th>
+  <th style="width:14%">架構</th>
+  <th style="width:14%">需要多少資料微調</th>
+  <th style="width:14%">換語言難度</th>
+  <th style="width:14%">Voice clone</th>
+  <th style="width:14%">本機跑得動嗎</th>
+  <th>備註</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>GPT-SoVITS</strong></td>
+  <td>兩階段 (AR GPT + NAR VITS)</td>
+  <td class="yes">~15 小時</td>
+  <td class="yes">中等</td>
+  <td class="yes">few-shot (3-10 秒)</td>
+  <td class="yes">是 (Apple Silicon 可)</td>
+  <td>離散中介層讓擴充新語言便宜很多</td>
+</tr>
+<tr>
+  <td>VITS</td>
+  <td>單階段 end-to-end</td>
+  <td class="mid">~10 小時</td>
+  <td class="no">難</td>
+  <td class="no">需要 multi-speaker 訓練</td>
+  <td class="yes">是</td>
+  <td>祖宗,但沒有 voice clone</td>
+</tr>
+<tr>
+  <td>F5-TTS</td>
+  <td>單階段 flow-matching DiT</td>
+  <td class="no">~100k+ 小時預訓練</td>
+  <td class="no">很難 (見 §9 postmortem)</td>
+  <td class="yes">few-shot</td>
+  <td class="yes">是</td>
+  <td>單階段的代表;這個專案試過 12 次擴充台語,全失敗</td>
+</tr>
+<tr>
+  <td>Coqui XTTS-v2</td>
+  <td>兩階段 (GPT2 + HiFi-GAN)</td>
+  <td class="mid">大量預訓練 + 微調</td>
+  <td class="mid">支援 17 種語言</td>
+  <td class="yes">few-shot</td>
+  <td class="yes">是</td>
+  <td>最像 GPT-SoVITS 的對手;授權限制較嚴</td>
+</tr>
+<tr>
+  <td>ElevenLabs / 商用</td>
+  <td>閉源 (推測類似)</td>
+  <td>N/A</td>
+  <td>多語</td>
+  <td class="yes">few-shot 或 fine-tune</td>
+  <td class="no">否</td>
+  <td>品質高但黑盒;台語支援零</td>
+</tr>
+<tr>
+  <td>Tacotron / FastSpeech</td>
+  <td>兩階段 (文字→mel + vocoder)</td>
+  <td class="mid">中等</td>
+  <td class="no">中介層是連續 mel,擴充難</td>
+  <td class="no">否</td>
+  <td class="yes">是</td>
+  <td>上一代;為什麼離散符記贏在 §2 解釋</td>
+</tr>
+</tbody>
+</table>
+
+<div class="analogy">
+<p><strong>為什麼選 GPT-SoVITS 而不是 F5-TTS?</strong></p>
+<p>F5-TTS 是 2024-2025 的當紅炸子雞,品質更好、單階段更乾淨。但它預訓練要 ~100k 小時音訊,而台語生產品質的 open-source 標註語料只有約 ~16 小時。差了四個數量級。</p>
+<p>單階段模型擴充新語言時要在「凍結權重 → 新音素學不到東西」跟「解凍權重 → 原本的英文/華語能力崩掉(catastrophic forgetting)」之間二選一,沒有中間值。GPT-SoVITS 因為有離散中介層,可以做到「S1 學新語言,S2 完全不動」 — 這就是讓 16 小時台語語料能跑出可用品質的關鍵。</p>
+<p>整個專案花了 8 個月、12 次 F5 嘗試後才認清這件事。詳見 §9 的 postmortem。</p>
+</div>
+</section>
+
+<hr class="section">
 
 <section id="s0">
 <h2><span class="num">0.</span> 背景知識 — 機器學習與 TTS 的入門</h2>
@@ -286,6 +512,188 @@ hr.section{border:none;border-top:1px dashed var(--rule);margin:48px 0}
   <li><strong>HuBERT 就是音訊版的 BERT。</strong>自監督、在音素層級上與語言無關、每個音訊幀輸出 768 維特徵。</li>
   <li><strong>碼本把連續向量變成離散整數。</strong>這個 repo 用 RVQ n_q=1：每 40 ms 音訊變成一個介於 [0, 1024) 的整數。</li>
   <li><strong>S1 決定要吐哪些 token；S2 把 token 算成音訊。</strong>如果聽起來不對，先問「是誰錯了」 — 這個問題撐起了專案裡每一次 debug。</li>
+</ol>
+</div>
+</section>
+
+<hr class="section">
+
+
+<section id="s_core">
+<h2><span class="num">0.5</span> 核心概念 — semantic codes / VQ codec / AR vs NAR</h2>
+<p class="sub">第 0 節提了一堆術語。這一節把<em>三個最重要的</em>放慢、用比喻講清楚。如果你跳過第 0 節,這節要看。</p>
+
+<h3>0.5.1 — 「Semantic codes (語意符記)」是什麼?</h3>
+
+<div class="bigidea">
+<p>把一段語音切成每 40 毫秒一個方格,然後問:「這 40 ms 聽起來像什麼?」答案不是「mp3 的位元組」,而是<strong>一個整數編號</strong>(0 到 1023 中的某個)。整個 5 秒語句就壓成大約 125 個整數 — 這串整數就是「semantic codes」。</p>
+</div>
+
+<div class="layered">
+<h4>三層解釋</h4>
+<p class="lv lv1"><strong>白話:</strong>把語音「壓縮」成像郵遞區號一樣的整數,每個整數代表一小段聲音的「種類」。母音 a 可能是 372、母音 i 可能是 5。</p>
+<p class="lv lv2"><strong>原理:</strong>cnhubert 把每 20 ms 音訊轉成 768 維連續向量。RVQ codec 找出最接近的 1024 個「中心向量」之一,把連續向量替換成那個中心的編號。從 768 個浮點數壓成 1 個整數,壓縮比 ~2500×。</p>
+<p class="lv lv3"><strong>細節:</strong>cnhubert (Hidden-unit BERT 的華語版) 給 50 Hz 特徵,再經一層 stride-2 卷積砍成 25 Hz,再經 RVQ (n_q=1, bins=1024) 量化。詞彙表 1025 = 1024 codes + 1 EOS。詳見 §2。</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 880 220" xmlns="http://www.w3.org/2000/svg" aria-label="semantic codes 直觀">
+  <text x="440" y="22" text-anchor="middle" font-size="14" font-weight="700">「語音 → 整數序列」的直觀圖</text>
+  <text x="40" y="60" font-size="12" fill="#6b665c">一段 1 秒台語: 「Lí hó」</text>
+
+  <path d="M40 100 Q60 80 80 100 T120 95 T160 105 T200 90 T240 110 T280 95 T320 100 T360 90 T400 110 T440 95 T480 100"
+        fill="none" stroke="#2f855a" stroke-width="2"/>
+  <text x="40" y="135" font-size="11" fill="#6b665c">原始波形 (32000 個取樣點)</text>
+
+  <text x="540" y="100" font-size="12" fill="#6b665c">↓ cnhubert + RVQ</text>
+
+  <g transform="translate(40,160)">
+    <rect x="0"   y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="22" y="22" text-anchor="middle" font-family="SF Mono,monospace" font-size="12">372</text>
+    <rect x="50"  y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="72" y="22" text-anchor="middle" font-family="SF Mono,monospace" font-size="12">812</text>
+    <rect x="100" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="122" y="22" text-anchor="middle" font-family="SF Mono,monospace" font-size="12">812</text>
+    <rect x="150" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="172" y="22" text-anchor="middle" font-family="SF Mono,monospace" font-size="12">5</text>
+    <rect x="200" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="222" y="22" text-anchor="middle" font-family="SF Mono,monospace" font-size="12">147</text>
+    <rect x="250" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="272" y="22" text-anchor="middle" font-family="SF Mono,monospace" font-size="12">991</text>
+    <rect x="300" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="322" y="22" text-anchor="middle" font-family="SF Mono,monospace" font-size="12">991</text>
+    <rect x="350" y="0" width="44" height="32" fill="#e3eef9" stroke="#2b6cb0"/>
+    <text x="372" y="22" text-anchor="middle" font-family="SF Mono,monospace" font-size="12">432</text>
+    <text x="400" y="22" font-size="11" fill="#6b665c">... 共 25 個</text>
+  </g>
+  <text x="40" y="210" font-size="11" fill="#6b665c">壓縮後:每 40 ms 一個整數,1 秒 25 個。連續的 812-812 表示這段母音持續了 80 ms。</text>
+</svg>
+<figcaption>圖 0.5.1 — semantic codes 直觀圖。注意第 2、3 格是同一個整數 812 — 模型停在一個母音 codebook 上。</figcaption>
+</figure>
+
+<h3>0.5.2 — 「VQ codec (向量量化編解碼器)」是什麼?</h3>
+
+<div class="bigidea">
+<p>VQ = Vector Quantization。把連續訊號(浮點數向量)強制歸類到「最近的某個已知中心點」,然後只記錄那個中心點的編號。像把人歸類到「最接近的星座」,只記錄星座名,不記錄精確生日。</p>
+</div>
+
+<div class="analogy">
+<p><strong>類比:用顏色名取代 RGB。</strong></p>
+<p>你拿一張照片,每個像素是 (R, G, B) 三個 0-255 的數字。VQ 強制你只能用「12 種顏色」表示這張照片,每個像素改成「最接近的那個顏色名稱」。你失去細節,但檔案小很多,而且「顏色名」可以拿去做語言任務(描述、分類)。</p>
+<p>音訊也一樣:cnhubert 給你 768 維浮點數,RVQ 強制歸類到 1024 個「聲音種類」之一。失去細節,但你拿到的整數可以拿去餵語言模型(S1)。</p>
+</div>
+
+<h3>0.5.3 — AR (自迴歸) vs NAR (非自迴歸) — 為什麼這樣拆?</h3>
+
+<div class="bigidea">
+<p><strong>AR = 一次生成一個,看著前面講過的決定下一個。NAR = 全部一次過,平行做。</strong></p>
+<p>AR 慢但聰明(像即興演奏,每個音都依賴前面)。NAR 快但比較死(像照樂譜彈,每個音都已經寫好)。GPT-SoVITS 把 AR 用在「該講什麼」(需要聰明,但量小),NAR 用在「怎麼發聲」(需要快,量大)。這個拆分是整個架構成立的關鍵。</p>
+</div>
+
+<table>
+<thead><tr><th></th><th>AR (S1)</th><th>NAR (S2)</th></tr></thead>
+<tbody>
+<tr><td>怎麼生成</td><td>token by token,每個都看前面</td><td>一次 forward 全部出來</td></tr>
+<tr><td>速度</td><td>慢 (依序、不能 batch)</td><td>快 (可以平行)</td></tr>
+<tr><td>能不能變長</td><td>能 — 想停就停</td><td>不能 — 長度先算好</td></tr>
+<tr><td>典型用途</td><td>ChatGPT、Claude、GPT 系列</td><td>vocoder、image super-res</td></tr>
+<tr><td>在這個系統裡</td><td>S1:文字 → 125 個整數,~3 秒</td><td>S2:整數 → 32000 個取樣,~0.5 秒</td></tr>
+</tbody>
+</table>
+
+<pre class="mermaid">
+flowchart LR
+  A[輸入文字<br/>'Lí hó'] --> B[S1 — AR<br/>慢、聰明、量小]
+  B --> C{每次只多吐一個整數<br/>看 EOS 才停}
+  C --> B
+  C --> D[整數序列<br/>~25 個]
+  D --> E[S2 — NAR<br/>快、量大]
+  E --> F[32 kHz 波形<br/>32000 個浮點數]
+  style B fill:#e3eef9,stroke:#2b6cb0
+  style E fill:#fdebd0,stroke:#c05621
+</pre>
+
+<div class="callout insight">
+<h4>為什麼這樣拆很聰明?</h4>
+<p>如果整個 pipeline 都用 AR,1 秒音訊要生 32000 次 forward — 完全沒辦法用。如果整個都用 NAR,模型必須<em>事先</em>知道輸出長度,而 TTS 的長度本來就不固定(同樣一句話可以快講可以慢講)。拆開後 AR 只需要決定 125 個整數(可承受的成本),NAR 接手把長度展開到 32000 個取樣 — 兩個都做自己擅長的事。</p>
+</div>
+</section>
+
+<hr class="section">
+
+<section id="s_walk">
+<h2><span class="num">0.9</span> 一句話的旅行 — pipeline 走一遍</h2>
+<p class="sub">把「Lí tsia&#803;h-pá--bē?」(你吃飽了沒) 這句話餵進系統,每一個中介產物長什麼樣。先快速看完,後面章節再展開每一格。</p>
+
+<figure>
+<svg viewBox="0 0 880 540" xmlns="http://www.w3.org/2000/svg" aria-label="full pipeline walkthrough">
+  <defs>
+    <marker id="aw" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <text x="440" y="22" text-anchor="middle" font-size="14" font-weight="700">完整 pipeline (從文字到波形)</text>
+
+  <!-- step 1: raw text -->
+  <rect x="40" y="40" width="800" height="46" rx="6" fill="#f4ebd3" stroke="#b7791f"/>
+  <text x="60" y="62" font-size="13"><tspan font-weight="700">① 使用者輸入</tspan> — 字串</text>
+  <text x="60" y="78" font-size="12" font-family="SF Mono,monospace" fill="#6b665c">"Lí tsia&#803;h-pá--bē?"</text>
+
+  <line x1="440" y1="86" x2="440" y2="100" stroke="#2f855a" stroke-width="2" marker-end="url(#aw)"/>
+
+  <!-- step 2: sandhi -->
+  <rect x="40" y="105" width="800" height="46" rx="6" fill="#fef3c7" stroke="#d97706"/>
+  <text x="60" y="127" font-size="13"><tspan font-weight="700">② Sandhi 預處理 (台語限定)</tspan> — 把書寫聲調改寫成實際發聲聲調</text>
+  <text x="60" y="143" font-size="12" font-family="SF Mono,monospace" fill="#6b665c">"Lí" T2 → T3,  "tsia&#803;h" T8h → T3,  "pá" 末尾不變</text>
+
+  <line x1="440" y1="151" x2="440" y2="165" stroke="#2f855a" stroke-width="2" marker-end="url(#aw)"/>
+
+  <!-- step 3: g2p -->
+  <rect x="40" y="170" width="800" height="46" rx="6" fill="#e0e7ff" stroke="#4f46e5"/>
+  <text x="60" y="192" font-size="13"><tspan font-weight="700">③ g2p — 字 → 音素 ID 序列</tspan></text>
+  <text x="60" y="208" font-size="12" font-family="SF Mono,monospace" fill="#6b665c">[tw_l, tw_i, tw_T3, tw_ts, tw_iah, tw_T3, tw_p, tw_a, tw_T2, ...] → [855, 920, 1022, ...]</text>
+
+  <line x1="440" y1="216" x2="440" y2="230" stroke="#2f855a" stroke-width="2" marker-end="url(#aw)"/>
+
+  <!-- step 4: S1 -->
+  <rect x="40" y="235" width="800" height="62" rx="6" fill="#e3eef9" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="60" y="257" font-size="13" fill="#2b6cb0"><tspan font-weight="700">④ S1 (作曲家) — 寫聲音樂譜</tspan></text>
+  <text x="60" y="273" font-size="11" fill="#6b665c">輸入: 音素 ID + BERT 上下文向量 + 參考音檔(也轉成 ref semantic codes)</text>
+  <text x="60" y="289" font-size="11" fill="#6b665c">輸出: ~70 個整數 (autoregressive, top-k=5, 約 3 秒): [372, 812, 812, 5, 147, ..., EOS]</text>
+
+  <line x1="440" y1="297" x2="440" y2="311" stroke="#2f855a" stroke-width="2" marker-end="url(#aw)"/>
+
+  <!-- step 5: S2 -->
+  <rect x="40" y="316" width="800" height="62" rx="6" fill="#fdebd0" stroke="#c05621" stroke-width="2"/>
+  <text x="60" y="338" font-size="13" fill="#c05621"><tspan font-weight="700">⑤ S2 (樂手) — 把樂譜彈出來</tspan></text>
+  <text x="60" y="354" font-size="11" fill="#6b665c">輸入: 70 個整數 + 參考音檔的 mel + sv_emb (20480 維說話者向量)</text>
+  <text x="60" y="370" font-size="11" fill="#6b665c">輸出: 32 kHz 波形 tensor shape (1, ~90000), 約 0.5 秒運算</text>
+
+  <line x1="440" y1="378" x2="440" y2="392" stroke="#2f855a" stroke-width="2" marker-end="url(#aw)"/>
+
+  <!-- step 6: encode -->
+  <rect x="40" y="397" width="800" height="46" rx="6" fill="#e6f1e7" stroke="#2f855a"/>
+  <text x="60" y="419" font-size="13" fill="#2f855a"><tspan font-weight="700">⑥ 編碼 + 播放</tspan></text>
+  <text x="60" y="435" font-size="11" fill="#6b665c">tensor → wav → mp3 → afplay,大約 400 ms IO</text>
+
+  <line x1="440" y1="443" x2="440" y2="457" stroke="#2f855a" stroke-width="2" marker-end="url(#aw)"/>
+
+  <!-- result -->
+  <rect x="40" y="462" width="800" height="46" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="60" y="484" font-size="13" font-weight="700" fill="#15803d">⑦ 你聽到的聲音</text>
+  <text x="60" y="500" font-size="11" fill="#6b665c">總耗時 (Apple Silicon M2): ~5 秒。S1 佔 60%、S2 佔 10%、IO/編碼佔 30%。</text>
+
+  <text x="40" y="528" font-size="11" fill="#6b665c">這 7 步在 §6 (推理流程) 跟 §7 (台語特化) 會逐格放大來看。</text>
+</svg>
+<figcaption>圖 0.9 — 完整 pipeline。建議現在快速看一次,後面章節再回來看每一格。</figcaption>
+</figure>
+
+<div class="callout note">
+<h4>新手最常問的三個 pipeline 問題</h4>
+<ol>
+  <li><strong>「參考音檔什麼時候用?」</strong> 在第 ④ 步傳給 S1,告訴它語氣、節奏應該怎樣;也在第 ⑤ 步傳給 S2,告訴它音色、麥克風特性應該怎樣。同一個檔案,兩個地方用。</li>
+  <li><strong>「為什麼有 Sandhi 那一步? 別的 TTS 沒有啊?」</strong> 台語的書寫(POJ)記的是「字典裡的本調」,但實際唸的是「在句子中變過的調」。中文沒有這個問題(沒有強制變調)、英文沒有(不是聲調語言)。詳見 §<a href="#s_sandhi">Sandhi</a>。</li>
+  <li><strong>「為什麼 S1 慢但 S2 快?」</strong> 因為 S1 是 autoregressive — 每個整數都要等前一個算完才能算下一個,沒辦法平行。S2 是 non-autoregressive — 所有整數一起進去,一次 forward 出來。</li>
 </ol>
 </div>
 </section>
@@ -883,6 +1291,108 @@ step 26:  top-5 candidates → [1024, 432, ...]            sampled → 1024 (EOS
 
 <hr class="section">
 
+
+<section id="s_voice">
+<h2><span class="num">4.5</span> Voice Clone 怎麼運作 — 為什麼短短一段就能複製你的聲音</h2>
+<p class="sub">你錄 8 秒,系統就能用你的聲音講台語。這聽起來很神奇,但拆開來其實只是兩個 encoder 在做工。</p>
+
+<div class="bigidea">
+<p>Voice clone 的核心:把「你的聲音」壓縮成<strong>兩個向量</strong> — 一個 1024 維 (從 mel 抽,負責音色)、一個 20480 維 (從 eres2net speaker verification 模型抽,負責個別身分)。這兩個向量一旦算出來,就被注入 S1 跟 S2 的每一層,讓它們在每一步決策都「想著你的聲音」。</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" aria-label="voice clone pathway">
+  <defs>
+    <marker id="avc" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#7c3aed"/>
+    </marker>
+  </defs>
+  <text x="440" y="22" text-anchor="middle" font-size="14" font-weight="700">Voice clone 的兩條編碼路徑</text>
+
+  <rect x="40" y="50" width="200" height="70" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="140" y="76" text-anchor="middle" font-size="13" font-weight="700">參考音檔 (你的聲音)</text>
+  <text x="140" y="95" text-anchor="middle" font-size="11" fill="#6b665c">3-10 秒, 講任何內容</text>
+  <text x="140" y="111" text-anchor="middle" font-size="11" fill="#6b665c">e.g. tw_recording/001.wav</text>
+
+  <!-- path 1: mel -> ref encoder -> g_e -->
+  <rect x="290" y="40" width="180" height="60" rx="6" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="380" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">Mel + ReferenceEncoder</text>
+  <text x="380" y="80" text-anchor="middle" font-size="10" fill="#6b665c">6 層 Conv2d + GRU</text>
+  <text x="380" y="93" text-anchor="middle" font-size="10" fill="#6b665c">→ g_e (1024 維)</text>
+
+  <rect x="290" y="120" width="180" height="60" rx="6" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="380" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">eres2net speaker verif.</text>
+  <text x="380" y="160" text-anchor="middle" font-size="10" fill="#6b665c">外部模型 (預訓練)</text>
+  <text x="380" y="173" text-anchor="middle" font-size="10" fill="#6b665c">→ sv_emb (20480 維)</text>
+
+  <rect x="290" y="200" width="180" height="60" rx="6" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="380" y="222" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">cnhubert + RVQ</text>
+  <text x="380" y="240" text-anchor="middle" font-size="10" fill="#6b665c">同 §2 的流程</text>
+  <text x="380" y="253" text-anchor="middle" font-size="10" fill="#6b665c">→ ref semantic codes (200 個整數)</text>
+
+  <rect x="510" y="100" width="160" height="80" rx="6" fill="#ddd6fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="590" y="125" text-anchor="middle" font-size="13" font-weight="700" fill="#5b21b6">合成 voice 向量</text>
+  <text x="590" y="143" text-anchor="middle" font-size="11" fill="#1a3a52">g_e += Linear(sv_emb)</text>
+  <text x="590" y="159" text-anchor="middle" font-size="11" fill="#1a3a52">再過 PReLU</text>
+  <text x="590" y="173" text-anchor="middle" font-size="10" fill="#6b665c">最終 1024-d</text>
+
+  <rect x="710" y="60" width="150" height="60" rx="6" fill="#e3eef9" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="785" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">注入 S1</text>
+  <text x="785" y="100" text-anchor="middle" font-size="10" fill="#6b665c">ref codes 拼在</text>
+  <text x="785" y="113" text-anchor="middle" font-size="10" fill="#6b665c">輸入序列前面當 prompt</text>
+
+  <rect x="710" y="160" width="150" height="60" rx="6" fill="#fdebd0" stroke="#c05621" stroke-width="2"/>
+  <text x="785" y="182" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">注入 S2</text>
+  <text x="785" y="200" text-anchor="middle" font-size="10" fill="#6b665c">g_e 進 Flow / Generator</text>
+  <text x="785" y="213" text-anchor="middle" font-size="10" fill="#6b665c">每一層都看得到</text>
+
+  <line x1="240" y1="70" x2="290" y2="65" stroke="#7c3aed" stroke-width="2" marker-end="url(#avc)"/>
+  <line x1="240" y1="90" x2="290" y2="145" stroke="#7c3aed" stroke-width="2" marker-end="url(#avc)"/>
+  <line x1="240" y1="105" x2="290" y2="225" stroke="#7c3aed" stroke-width="2" marker-end="url(#avc)"/>
+  <line x1="470" y1="70" x2="510" y2="125" stroke="#7c3aed" stroke-width="2" marker-end="url(#avc)"/>
+  <line x1="470" y1="150" x2="510" y2="145" stroke="#7c3aed" stroke-width="2" marker-end="url(#avc)"/>
+  <line x1="470" y1="230" x2="710" y2="100" stroke="#2b6cb0" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#avc)"/>
+  <line x1="670" y1="130" x2="710" y2="95" stroke="#7c3aed" stroke-width="2" marker-end="url(#avc)"/>
+  <line x1="670" y1="160" x2="710" y2="185" stroke="#7c3aed" stroke-width="2" marker-end="url(#avc)"/>
+
+  <text x="40" y="290" font-size="11" fill="#6b665c">三條編碼路徑各自取參考音檔的不同面向:</text>
+  <text x="60" y="308" font-size="11" fill="#6b665c">• Mel + ReferenceEncoder → <strong>音色</strong> (像 EQ + 共振峰),也帶一點房間殘響</text>
+  <text x="60" y="324" font-size="11" fill="#6b665c">• eres2net → <strong>說話者身分</strong> (能跟其他人區分開的「指紋」)</text>
+  <text x="60" y="340" font-size="11" fill="#6b665c">• cnhubert RVQ → <strong>韻律與節奏範本</strong> (告訴 S1「我之前的語句節奏長這樣」當 few-shot prompt)</text>
+  <text x="40" y="365" font-size="11" fill="#6b665c">這三條一起作用,才讓 8 秒參考就足以「複製」你的聲音。</text>
+</svg>
+<figcaption>圖 4.5 — Voice clone 的三條編碼路徑。注意 reference 同時影響 S1 (韻律/節奏) 跟 S2 (音色/個人特徵) — 換 ref 兩邊都會變。</figcaption>
+</figure>
+
+<h3>4.5.1 — 為什麼 voice clone 看似神奇?</h3>
+
+<p>傳統 multi-speaker TTS 需要把每個目標說話者放進訓練語料,訓練好幾個 epoch 才能合成他的聲音。Voice clone 只要<em>推理時</em>給一段參考就行 — 模型完全沒看過你訓練。</p>
+
+<p>能做到的原因是 ReferenceEncoder 跟 eres2net 在預訓練時看過很多人,學會把「不同說話者的差異」壓進一個小空間。新來的人雖然訓練沒看過,但他的聲音落在這個空間裡的某個位置 — 模型用那個位置的 embedding 就能複製他的聲音。</p>
+
+<div class="analogy">
+<p><strong>類比:Photoshop 的「Style Transfer」。</strong></p>
+<p>你給它一張梵谷的畫(=參考音檔),再給它一張你的自拍(=目標文字),它會用梵谷的畫風重畫你的自拍。模型不需要「事先看過你的臉」,只需要學過「畫風空間」就行。</p>
+<p>Voice clone 也是:模型不需要事先看過你的聲音,只要學過「聲音空間」就行。</p>
+</div>
+
+<h3>4.5.2 — Voice clone 的極限與失敗模式</h3>
+
+<ul>
+  <li><strong>OOD(訓練分布外)聲音</strong> — 如果你的聲音很特別(童音、高沙啞、強口音、非預訓練語言),模型在說話者空間裡找不到接近的點,clone 出來的就會「跟你不像」。這時可以用 §<a href="#s_router">OOD speed trick</a>:把參考音檔放慢成 0.6× 再餵進去,常常能把聲音拉回分布內。</li>
+  <li><strong>麥克風與房間洩漏</strong> — Reference encoder 抓不出「音色」跟「房間殘響」的差別。所以你在浴室錄的參考,合成出來就會帶浴室回音。標準化 (−23 LUFS、去殘響) 在錄製階段就要做。</li>
+  <li><strong>內容洩漏</strong> — 如果參考內容跟目標內容碰巧重複了某個詞,模型有時會把參考的那段直接「貼」到輸出 — 這在 long content 上會看到怪異重複。Router 的 <code>ref_free</code> 模式是這個的對策。</li>
+  <li><strong>性別跨越限制</strong> — 從女聲 clone 到男聲(或反之)幾乎不會成功 — pitch 範圍差太遠。實務上要選跟目標性別接近的 ref。</li>
+</ul>
+
+<div class="callout">
+<h4>實作細節 — 一個常見的 bug</h4>
+<p>v2Pro 的 sv_emb (20480 維) 需要另一個外部模型 (<code>eres2net</code>) 來算。如果你用 v2 (不是 v2Pro) 的 checkpoint,sv_emb 路徑會被跳過,clone 品質會比 v2Pro 差一截。檢查 <code>configs/s2v2Pro.json</code> 裡 <code>is_v2pro: true</code> 跟對應 ckpt 是不是 v2Pro 的 <code>s2Gv2Pro.pth</code>,別搭錯。<span class="cite">module/models.py:930-934</span></p>
+</div>
+</section>
+
+<hr class="section">
+
 <section id="s5">
 <h2><span class="num">5.</span> 訓練流程</h2>
 <p class="sub">S1 和 S2 實際上是怎麼被微調出台語版本的 — 附上兩個各自吃掉好幾週的 bug case study。</p>
@@ -1044,6 +1554,81 @@ save(tw_s1, <span class="s">'arm_A_e15_trilingual.ckpt'</span>)
 <h4>為什麼前綴擴充式 vocab 這麼重要</h4>
 <p>Embedding transplant 之所以能成立，是因為 <code>symbols2_tw.py</code> 把新的符號實際上是<em>附加在 <code>symbols2.symbols</code> 的尾端</em>，而不是穿插進去。建構方式在 <span class="cite">text/symbols2_tw.py:822-836</span>：從 <code>text/taiwanese.py</code> import <code>get_taiwanese_symbols()</code>，iterate，append。這意味著 TW S1 的 embedding 表佈局，在 0..731 列上跟華語佈局<em>完全相同</em>，新列只是接在尾巴。如果不這樣設計 — 如果 TW token 跟 ZH token 是穿插在一起的 — 每加一個 TW token 就會把後面每一個 ZH token 的 ID 推一格，prefix-copy 這個 trick 完全沒辦法做。整個台語專案的多語能力，多半都欠這個設計決定。</p>
 </div>
+</section>
+
+<hr class="section">
+
+
+<section id="s_train_own">
+<h2><span class="num">5.5</span> 如何訓練自己的聲音 — 給想動手做的人</h2>
+<p class="sub">假設你想複製<em>自己</em>的聲音 (不只是 few-shot clone,而是 fine-tune 整個 S2 來貼合你)。這節列出實際步驟。</p>
+
+<div class="tldr">
+<p>① 錄 30-60 分鐘乾淨的自己聲音,POJ 標註好</p>
+<p>② 跑 S1 微調 10-15 epoch (筆電可),再跑 S2 微調 15-20 epoch (建議有 GPU)</p>
+<p>③ 推理時把 voice clone (ref 音檔) 設成自己,品質會比純 few-shot clone 高一截</p>
+</div>
+
+<h3>5.5.1 — 你需要準備什麼</h3>
+
+<table>
+<thead><tr><th>項目</th><th>規格</th><th>備註</th></tr></thead>
+<tbody>
+<tr><td>音訊長度</td><td>最少 15 分鐘,理想 30-60 分鐘</td><td>15 分鐘只能微調 S1,30 分鐘以上才有意義微調 S2</td></tr>
+<tr><td>取樣率</td><td>32 kHz 或更高 (會 resample)</td><td>建議 48 kHz 錄、後製 normalize 到 32 kHz</td></tr>
+<tr><td>音質</td><td>單聲道、低噪、無壓縮失真</td><td>USB mic 加一點吸音就夠,不需要錄音室</td></tr>
+<tr><td>內容</td><td>多句子、多聲調、多韻律</td><td>不要全部都是平鋪直敘 — 加幾句問句、感嘆</td></tr>
+<tr><td>標註</td><td>每句 POJ 文字 + 對應 wav 切片</td><td>用 Praat / Audacity 切句,記在 csv 裡</td></tr>
+<tr><td>標準化</td><td>−23 LUFS,trim silence</td><td><code>ffmpeg-normalize</code> 加 <code>sox</code> 就行</td></tr>
+</tbody>
+</table>
+
+<h3>5.5.2 — 流程</h3>
+
+<pre class="mermaid">
+flowchart TD
+  A[錄音 + 標註<br/>30-60 分鐘] --> B[資料清洗<br/>切句、normalize、去靜音]
+  B --> C[抽 cnhubert + RVQ features<br/>離線跑一次就好]
+  C --> D[S1 fine-tune<br/>10-15 epoch<br/>筆電可]
+  D --> E[S2 fine-tune<br/>15-20 epoch<br/>建議 GPU]
+  E --> F[挑 checkpoint<br/>用耳朵聽不是看 loss]
+  F --> G[推理 — 用自己當 ref]
+  style A fill:#fef3c7,stroke:#d97706
+  style D fill:#e3eef9,stroke:#2b6cb0
+  style E fill:#fdebd0,stroke:#c05621
+  style G fill:#dcfce7,stroke:#15803d
+</pre>
+
+<h3>5.5.3 — 實務注意事項</h3>
+
+<ol>
+  <li><strong>S1 比 S2 更重要,先動 S1。</strong>如果聲調聽起來怪,先重訓 S1 不要重訓 S2。S2 對「聲音長什麼樣」很穩,瓶頸通常在 S1 寫的譜上。</li>
+  <li><strong>不要過度微調。</strong>15-20 epoch 就夠;30+ epoch 會 overfit 到你的特定錄音,失去通用性。</li>
+  <li><strong>學習率(LR)很重要。</strong>第 5 節提到那個寫死的 <code>0.002</code> bug — 在你的版本確認已經修掉。建議 peak LR=0.001,cosine decay 到 0.0002 (專案內 arm_A 設定)。</li>
+  <li><strong>挑 checkpoint 用耳朵不用 loss。</strong>loss 跟人類感知不完全對應。每幾個 epoch 跑一次 canonical 5 句評測,自己聽 — 通常 e10-e15 是甜蜜點,e20+ 反而退化。</li>
+  <li><strong>RVQ codec 不要動。</strong><code>freeze_quantizer=True</code> 一定要設,否則訓練極不穩。</li>
+  <li><strong>檢查 MPS 修補。</strong>如果你在 Mac 上訓,<span class="cite">module/losses.py:50-56</span> 的 <code>.contiguous()</code> 補丁要有 — 否則 backward 會在幾百 step 內崩。</li>
+</ol>
+
+<div class="callout bug">
+<h4>常見坑 — 整理</h4>
+<ul>
+  <li><strong>vocab 大小不匹配</strong> → 載入 ckpt 時 <code>strict=False</code> 會默默丟掉 embedding,推理變垃圾。確認 <code>symbols2_tw.py</code> 跟 ckpt 一致。</li>
+  <li><strong>梯度爆炸</strong> → 警告:可能是 BERT 投影層失控。檢查 grad norm,加 <code>nn.utils.clip_grad_norm_</code>。</li>
+  <li><strong>S1 訓練 loss 很低、合成卻很糟</strong> → 通常是 sandhi 標籤 / 音訊不一致(第 5 節 case study 2)。檢查訓練語料的書寫聲調跟唸出聲調是否對齊。</li>
+  <li><strong>跑出來只有部分句子有聲</strong> → 1500 token 上限被撞到。把長句切短,或調 <code>infer()</code> 的 max length。</li>
+</ul>
+</div>
+
+<h3>5.5.4 — 加成:用 voice clone 補強</h3>
+
+<p>就算你只 fine-tune 了 S1,推理時還是可以用「自己的聲音」當 ref — S2 透過 Reference Encoder 跟 sv_emb 會把音色貼合過去。所以 fine-tune + clone 是疊加的:</p>
+
+<ul>
+  <li><strong>純 few-shot clone</strong> (不微調,只給 ref):品質 ~70/100,有腔調</li>
+  <li><strong>S1 微調 + clone</strong> (筆電一晚):~80/100,韻律穩,音色靠 clone</li>
+  <li><strong>S1 + S2 都微調 + clone</strong> (GPU 一晚):~90/100,目前的生產設定</li>
+</ul>
 </section>
 
 <hr class="section">
@@ -1249,6 +1834,127 @@ tw_T&lt;tone&gt;          <span class="c"># tones T1..T9</span>
 
 <hr class="section">
 
+
+<section id="s_router">
+<h2><span class="num">6.5</span> 語言路由器 + OOD 加速技巧</h2>
+<p class="sub">兩個 production-only 的細節:逐句語言分流 + 對訓練分布外聲音的「先慢後快」加速技巧。</p>
+
+<h3>6.5.1 — Language Router (逐句分流)</h3>
+
+<p>輸入 <code>"你好。Lí hó."</code> 該怎麼處理?華語 stack 不會講台語,台語 stack 講華語會帶腔。Router 的工作:切句 → 偵測語言 → 分派到對應 stack → 把波形拼起來。</p>
+
+<figure>
+<svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" aria-label="language router">
+  <defs>
+    <marker id="arr" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#2f855a"/>
+    </marker>
+  </defs>
+  <text x="440" y="22" text-anchor="middle" font-size="14" font-weight="700">Router — 從 mixed-language 輸入到三條 stack</text>
+
+  <rect x="40" y="50" width="200" height="60" rx="8" fill="#f4ebd3" stroke="#b7791f" stroke-width="2"/>
+  <text x="140" y="74" text-anchor="middle" font-size="13" font-weight="700">輸入</text>
+  <text x="140" y="92" text-anchor="middle" font-size="11" font-family="SF Mono,monospace" fill="#6b665c">"你好。Lí hó. Hi."</text>
+
+  <rect x="290" y="50" width="200" height="60" rx="8" fill="#fef3c7" stroke="#d97706"/>
+  <text x="390" y="74" text-anchor="middle" font-size="13" font-weight="700">spans.py 切句</text>
+  <text x="390" y="92" text-anchor="middle" font-size="10" fill="#6b665c">依標點 + 字元種類判斷邊界</text>
+
+  <rect x="540" y="50" width="300" height="60" rx="8" fill="#e0e7ff" stroke="#4f46e5"/>
+  <text x="690" y="72" text-anchor="middle" font-size="13" font-weight="700">spans 判斷</text>
+  <text x="690" y="89" text-anchor="middle" font-size="10" fill="#6b665c">純漢字 → zh;含拉丁+調符 → tw;純拉丁 → en</text>
+  <text x="690" y="103" text-anchor="middle" font-size="10" font-family="SF Mono,monospace" fill="#6b665c">[(zh,"你好"), (tw,"Lí hó"), (en,"Hi")]</text>
+
+  <rect x="40" y="150" width="240" height="80" rx="8" fill="#e3eef9" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="160" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">TW stack</text>
+  <text x="160" y="190" text-anchor="middle" font-size="10" fill="#5a2d10">arm_A_e15_trilingual.ckpt</text>
+  <text x="160" y="204" text-anchor="middle" font-size="10" fill="#5a2d10">s2_full_15.pth (r4)</text>
+  <text x="160" y="218" text-anchor="middle" font-size="10" fill="#5a2d10">ref: tw_recording/001.wav</text>
+
+  <rect x="320" y="150" width="240" height="80" rx="8" fill="#fdebd0" stroke="#c05621" stroke-width="2"/>
+  <text x="440" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#c05621">ZH stack</text>
+  <text x="440" y="190" text-anchor="middle" font-size="10" fill="#5a2d10">s1_mixed_zh-e9_arpa_restored_1033</text>
+  <text x="440" y="204" text-anchor="middle" font-size="10" fill="#5a2d10">s2_G_90_1033.pth</text>
+  <text x="440" y="218" text-anchor="middle" font-size="10" fill="#5a2d10">ref: ref_longfeng.wav</text>
+
+  <rect x="600" y="150" width="240" height="80" rx="8" fill="#e6f1e7" stroke="#2f855a" stroke-width="2"/>
+  <text x="720" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#2f855a">EN stack</text>
+  <text x="720" y="190" text-anchor="middle" font-size="10" fill="#1a3a52">F5-TTS bilingual base</text>
+  <text x="720" y="204" text-anchor="middle" font-size="10" fill="#1a3a52">ref: ref_user_24k.wav</text>
+  <text x="720" y="218" text-anchor="middle" font-size="10" fill="#1a3a52">(resample 24 kHz)</text>
+
+  <rect x="280" y="260" width="320" height="50" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="440" y="282" text-anchor="middle" font-size="13" font-weight="700" fill="#15803d">concat wav clips + crossfade</text>
+  <text x="440" y="299" text-anchor="middle" font-size="10" fill="#6b665c">輸出單一 mp3</text>
+
+  <line x1="240" y1="80" x2="290" y2="80" stroke="#2f855a" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="490" y1="80" x2="540" y2="80" stroke="#2f855a" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="640" y1="110" x2="200" y2="150" stroke="#2b6cb0" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="690" y1="110" x2="450" y2="150" stroke="#c05621" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="750" y1="110" x2="720" y2="150" stroke="#2f855a" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="160" y1="230" x2="380" y2="260" stroke="#2f855a" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="440" y1="230" x2="440" y2="260" stroke="#2f855a" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="720" y1="230" x2="500" y2="260" stroke="#2f855a" stroke-width="2" marker-end="url(#arr)"/>
+</svg>
+<figcaption>圖 6.5.1 — Router 把同一個輸入打成三條 stack,各跑各的,最後 crossfade 拼回去。詳見 <code>_lang_router/router.py</code>。</figcaption>
+</figure>
+
+<h3>6.5.2 — OOD Speed Trick — 「先慢後快」</h3>
+
+<p>當參考音檔的說話者跟 S2 訓練分布差距太大 (OOD = Out-Of-Distribution),clone 品質會崩。經驗發現一個簡單 hack 可以救回來:</p>
+
+<p class="eq">把 ref 預先拉慢 0.6×  →  跑 S1+S2  →  輸出再加快 1.3× ↺  → 接近原本語速</p>
+
+<figure>
+<svg viewBox="0 0 880 280" xmlns="http://www.w3.org/2000/svg" aria-label="OOD speed trick">
+  <defs>
+    <marker id="ao" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#dc2626"/>
+    </marker>
+  </defs>
+  <text x="440" y="22" text-anchor="middle" font-size="14" font-weight="700">OOD speed trick — pitch-preserved atempo</text>
+
+  <rect x="40" y="50" width="180" height="70" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="130" y="74" text-anchor="middle" font-size="13" font-weight="700" fill="#dc2626">原始參考音檔</text>
+  <text x="130" y="92" text-anchor="middle" font-size="11" fill="#6b665c">OOD 說話者</text>
+  <text x="130" y="108" text-anchor="middle" font-size="10" fill="#6b665c">(快語速、訓練分布外)</text>
+
+  <rect x="260" y="50" width="180" height="70" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="350" y="74" text-anchor="middle" font-size="13" font-weight="700" fill="#d97706">預處理 atempo 0.6×</text>
+  <text x="350" y="92" text-anchor="middle" font-size="11" fill="#6b665c">音高不變、時間拉長</text>
+  <text x="350" y="108" text-anchor="middle" font-size="10" fill="#6b665c">→ 落回訓練分布</text>
+
+  <rect x="480" y="50" width="180" height="70" rx="8" fill="#e3eef9" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="570" y="74" text-anchor="middle" font-size="13" font-weight="700" fill="#2b6cb0">S1 + S2 推理</text>
+  <text x="570" y="92" text-anchor="middle" font-size="11" fill="#6b665c">用慢版 ref 合成</text>
+  <text x="570" y="108" text-anchor="middle" font-size="10" fill="#6b665c">輸出也是慢版 wav</text>
+
+  <rect x="700" y="50" width="140" height="70" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="770" y="74" text-anchor="middle" font-size="13" font-weight="700" fill="#d97706">後處理 atempo 1.3×</text>
+  <text x="770" y="92" text-anchor="middle" font-size="11" fill="#6b665c">加速回正常語速</text>
+
+  <line x1="220" y1="85" x2="260" y2="85" stroke="#dc2626" stroke-width="2" marker-end="url(#ao)"/>
+  <line x1="440" y1="85" x2="480" y2="85" stroke="#dc2626" stroke-width="2" marker-end="url(#ao)"/>
+  <line x1="660" y1="85" x2="700" y2="85" stroke="#dc2626" stroke-width="2" marker-end="url(#ao)"/>
+
+  <rect x="40" y="160" width="800" height="100" rx="8" fill="#fff7ed" stroke="#c2410c"/>
+  <text x="60" y="182" font-size="13" font-weight="700">為什麼這招有效?</text>
+  <text x="60" y="202" font-size="11" fill="#5a2d10">訓練語料 (c-rows + MoE 女聲) 大多是慢語速錄音。OOD 說話者語速快 → cnhubert / sv_emb 特徵</text>
+  <text x="60" y="218" font-size="11" fill="#5a2d10">落到訓練分布的「快端」尾巴 → 模型外推能力差。預先拉慢 → 特徵落回分布中心。</text>
+  <text x="60" y="238" font-size="11" fill="#5a2d10">實證:0.6× ref → 16 句 OOD 評測,9/16 ✓ vs 1.0× 8/16 ✓。提升幅度雖小,但對「明顯不對」的 case 有效。</text>
+  <text x="60" y="252" font-size="11" font-family="SF Mono,monospace" fill="#6b665c">env: TTS_OOD_SPEED_TRICK={on,off}  · 程式碼: _lang_router/router.py:334-345</text>
+</svg>
+<figcaption>圖 6.5.2 — 「先慢後快」trick。注意 ffmpeg 的 atempo 是<em>音高保持</em>的時間拉伸,不是單純 resample(後者會改變音高)。</figcaption>
+</figure>
+
+<div class="callout note">
+<h4>什麼時候該開這個 flag?</h4>
+<p>預設是<em>關</em>。如果你發現 voice clone 出來「不像目標說話者」、或是「字詞糊掉」、或是<em>男聲</em>變偏高 — 開 <code>TTS_OOD_SPEED_TRICK=on</code> 試試。如果是<em>女聲、慢語速</em>、靠近訓練分布的 ref,開了反而會變差。一條經驗法則:對話用 (動畫配音、podcast) 開,廣播用 (新聞播報) 關。</p>
+</div>
+</section>
+
+<hr class="section">
+
 <section id="s7">
 <h2><span class="num">7.</span> 台語特化</h2>
 <p class="sub">使用者具體走過的路 — POJ 怎麼變成 301 個新符記、為什麼語料不對稱很重要、以及 4.44% CER 這個數字到底代表什麼。</p>
@@ -1416,6 +2122,131 @@ nfd = unicodedata.normalize(<span class="s">'NFD'</span>, syl.lower())
 
 <hr class="section">
 
+
+<section id="s_sandhi">
+<h2><span class="num">7.5</span> Sandhi 為什麼難 — 給沒講過台語的人</h2>
+<p class="sub">第 7 節提到「連讀變調 (tone sandhi)」是台語特化的核心問題,而且專案內 50% 的 bug 都繞著它轉。這節用熟悉概念解釋這件事為什麼困難。</p>
+
+<div class="bigidea">
+<p><strong>台語的每個字有「字典寫的調」跟「實際唸出來的調」兩種,大多時候不一樣。</strong>規則是:句末音節用字典調,句中音節依照一張「變調表」改寫聲調。所以「Lí (T2) tsia&#803;h-pá--bē」唸起來是「Lī (T3) tsiā-pá--bē」 — 第一個 Lí 的調從 T2 變成 T3。</p>
+</div>
+
+<h3>7.5.1 — 跟其他語言比一比</h3>
+
+<table>
+<thead><tr><th>語言</th><th>有沒有強制變調</th><th>類似現象</th></tr></thead>
+<tbody>
+<tr><td>英文</td><td>沒有(沒聲調)</td><td>但有<em>連音</em> (this is → "thissis") 跟<em>重音漂移</em></td></tr>
+<tr><td>華語</td><td>有,但少 — 只有上聲+上聲(三聲變二聲) + 一二讀變</td><td>「你好」字面 nǐ hǎo, 實際 ní hǎo</td></tr>
+<tr><td>粵語</td><td>幾乎沒有</td><td>有「變音」(陰平/陽去 → 高升),但是詞彙化的</td></tr>
+<tr><td>泰語</td><td>沒有,字面照唸</td><td>變調是<em>語法</em>而非 phonological</td></tr>
+<tr><td><strong>台語</strong></td><td><strong>系統性、強制、覆蓋幾乎所有音節</strong></td><td>每個非末尾音節都要變</td></tr>
+</tbody>
+</table>
+
+<p>所以對華語讀者來說,台語的變調感覺像「華語三聲變二聲」的規模放大十倍。對英文讀者,可能要這樣理解:想像每次說「I want to go」時,「want」的重音都要依照下一個字改寫 — 而且改寫規則記滿一整張表。台語人從小學就會,但對機器很麻煩。</p>
+
+<h3>7.5.2 — 變調表 (簡化版)</h3>
+
+<table>
+<thead><tr><th>本調 (字典)</th><th>位於非末尾</th><th>例子</th></tr></thead>
+<tbody>
+<tr><td>T1 (高平)</td><td>→ T7 (中平)</td><td>tshī (T1) → tshi (T7) (餵)</td></tr>
+<tr><td>T2 (高降)</td><td>→ T3 (低降)</td><td>Lí (T2) → Lī (T3) (你)</td></tr>
+<tr><td>T3 (低降)</td><td>→ T2 (高降)</td><td>khì (T3) → khí (T2) (去)</td></tr>
+<tr><td>T4 (-h 入聲)</td><td>→ T2</td><td>beh (T4h) → bé (T2) (要)</td></tr>
+<tr><td>T4 (-p/t/k 入聲)</td><td>→ T8</td><td>chiap (T4) → chia&#803;p (T8) (接)</td></tr>
+<tr><td>T5 (低升)</td><td>→ T7 (北部)</td><td>lâng (T5) → lang (T7) (人)</td></tr>
+<tr><td>T7 (中平)</td><td>→ T3 (但專案關掉了)</td><td>看 §7 兩個沉默回歸</td></tr>
+<tr><td>T8 (-h 入聲)</td><td>→ T3</td><td>tsia&#803;h (T8h) → tsiā (T3) (吃)</td></tr>
+</tbody>
+</table>
+
+<figure>
+<svg viewBox="0 0 880 240" xmlns="http://www.w3.org/2000/svg" aria-label="sandhi pipeline">
+  <defs>
+    <marker id="asd" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,-5L10,0L0,5" fill="#d97706"/>
+    </marker>
+  </defs>
+  <text x="440" y="22" text-anchor="middle" font-size="14" font-weight="700">Sandhi 預處理 pipeline</text>
+
+  <rect x="40" y="50" width="180" height="60" rx="8" fill="#f4ebd3" stroke="#b7791f" stroke-width="2"/>
+  <text x="130" y="74" text-anchor="middle" font-size="13" font-weight="700">raw POJ (本調)</text>
+  <text x="130" y="92" text-anchor="middle" font-size="11" font-family="SF Mono,monospace" fill="#6b665c">Lí tsia&#803;h-pá--bē?</text>
+
+  <rect x="270" y="50" width="190" height="60" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="365" y="74" text-anchor="middle" font-size="13" font-weight="700" fill="#d97706">sandhi_preprocessor.py</text>
+  <text x="365" y="92" text-anchor="middle" font-size="11" fill="#6b665c">apply_sandhi() 套變調表</text>
+
+  <rect x="510" y="50" width="180" height="60" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="600" y="74" text-anchor="middle" font-size="13" font-weight="700">sandhi'd POJ</text>
+  <text x="600" y="92" text-anchor="middle" font-size="11" font-family="SF Mono,monospace" fill="#6b665c">Lī tsiā-pá--bē?</text>
+
+  <rect x="730" y="50" width="120" height="60" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="790" y="74" text-anchor="middle" font-size="13" font-weight="700" fill="#4f46e5">g2p</text>
+  <text x="790" y="92" text-anchor="middle" font-size="10" fill="#6b665c">→ phoneme ids</text>
+
+  <line x1="220" y1="80" x2="270" y2="80" stroke="#d97706" stroke-width="2" marker-end="url(#asd)"/>
+  <line x1="460" y1="80" x2="510" y2="80" stroke="#d97706" stroke-width="2" marker-end="url(#asd)"/>
+  <line x1="690" y1="80" x2="730" y2="80" stroke="#d97706" stroke-width="2" marker-end="url(#asd)"/>
+
+  <rect x="40" y="140" width="800" height="80" rx="8" fill="#eff6ff" stroke="#3b82f6"/>
+  <text x="60" y="162" font-size="12" font-weight="700">為什麼要在 g2p 之前做 sandhi?</text>
+  <text x="60" y="182" font-size="11" fill="#5a2d10">訓練語料是「人實際唸出來的版本」(變調過),但 POJ 標籤是「字典版本」(本調)。</text>
+  <text x="60" y="198" font-size="11" fill="#5a2d10">所以 S2 學到的對映是「變調後的 phoneme → 變調後的聲音」。推理時把<em>本調輸入</em>改寫成<em>變調版本</em>才匹配。</text>
+  <text x="60" y="214" font-size="11" fill="#5a2d10">關掉 sandhi → Breeze-ASR CER 從 4.44% 飆到 8.89%。開啟是必要的。</text>
+</svg>
+<figcaption>圖 7.5 — Sandhi pipeline。如果跳過這一步,S1 看到的 phoneme 跟訓練時對齊的 phoneme 不一致,聲調系統性偏差。</figcaption>
+</figure>
+
+<h3>7.5.3 — 為什麼難?三個技術層面</h3>
+
+<ol>
+  <li><strong>「末尾」的定義是 phonological,不是 orthographic。</strong>句號明顯是末尾;逗號有時是、有時不是;<code>--ah</code> 這種輕聲 clitic 把前一個音節視為末尾,但它自己是「末尾」嗎? 規則細到要 case-by-case 標。</li>
+  <li><strong>多個合法書寫對應同一個發音。</strong>「tsia&#803;h」跟「chia&#803;h」是同一個音,POJ 跟教育部 TL 字母系統有微小差異 — parser 要兩種都接。<span class="cite">text/taiwanese.py:138-150</span></li>
+  <li><strong>方言差異。</strong>T5 變調有南北差異 (北部 T5→T7、南部 T5→T3),T7 是否變 T3 也有方言。專案內預設值的兩次沉默回歸 (見 §7) 都是這類方言假設的副作用。</li>
+</ol>
+
+<div class="analogy">
+<p><strong>類比:中文的破音字。</strong></p>
+<p>華語讀者熟悉「重」字 — 在「重要」唸 zhòng,在「重複」唸 chóng。同一個字根據語境唸法不同。台語的變調是這種現象的<em>系統化、強制化版本</em> — 不是某些特殊字才變,是<em>幾乎所有字</em>都依規則變。所以你不能像中文那樣「記破音字表」,你要實作一個 phonological rule engine。</p>
+<p>這就是 <code>sandhi_preprocessor.py</code> 在做的事 — 把字典聲調套到一張變調表,改寫成實際發聲聲調。13 個可切換 flag 對應的就是「規則中容許爭議的細節」。</p>
+</div>
+
+<h3>7.5.4 — 錯誤示範對照</h3>
+
+<p>用「Lí beh khì tó-uī?」(你要去哪裡?) 三種對照聽起來不一樣:</p>
+
+<table class="cmp-table">
+<thead><tr><th>處理方式</th><th>送進 S1 的 POJ</th><th>聽起來</th><th>母語者反應</th></tr></thead>
+<tbody>
+<tr>
+  <td class="no">關 sandhi (直接送本調)</td>
+  <td><code>Lí beh khì tó-uī?</code></td>
+  <td>每個音節都「太用力」、字詞不連</td>
+  <td>「聽得懂但是不像人講話」</td>
+</tr>
+<tr>
+  <td class="mid">用 v2 sandhi (T7→T3 開啟)</td>
+  <td><code>Lī bé khí tó-uī?</code></td>
+  <td>大致順、但某些位置怪</td>
+  <td>「有 T7 的句子就崩」</td>
+</tr>
+<tr>
+  <td class="yes">v1 sandhi (T7→T3 關閉,目前生產)</td>
+  <td><code>Lī bé khí tó-uī?</code> (此句剛好同 v2)</td>
+  <td>順、像母語者</td>
+  <td>「OK 自然」</td>
+</tr>
+</tbody>
+</table>
+
+<p>(這個句子 v1/v2 sandhi 輸出剛好一樣 — 因為沒有非末尾 T7 音節。但長句就會分開。詳見 §7 「兩個沉默回歸」。)</p>
+</section>
+
+<hr class="section">
+
 <section id="s8">
 <h2><span class="num">8.</span> 評估方法</h2>
 <p class="sub">為什麼 ASR-based CER 在品質曲線高端會嚴重誤導 — 以及什麼東西該信。</p>
@@ -1480,6 +2311,77 @@ nfd = unicodedata.normalize(<span class="s">'NFD'</span>, syl.lower())
 <div class="callout note">
 <h4>給未來評估的建議</h4>
 <p>如果你要評估一個低資源聲調語言的 TTS，不要倚賴單一 ASR 的 CER。至少用兩個來自不同訓練家族的 ASR、加上對 ground-truth reference 的 MCD、加上至少 20 個隨機句子的 held-out 人工評估面板。在雜訊地板附近的單一數字 CER，會系統性地誤導你對模型的排名判斷。</p>
+</div>
+</section>
+
+<hr class="section">
+
+
+<section id="s_stack">
+<h2><span class="num">8.5</span> 現行 production stack — 一頁看完目前怎麼跑</h2>
+<p class="sub">把所有元件、版本、檔案路徑、為什麼選這個攤在一頁。所有細節在前面章節都有,這裡只做索引。</p>
+
+<table>
+<thead>
+<tr><th>元件</th><th>目前版本</th><th>檔案路徑</th><th>為什麼選這個</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>S1 (作曲家)</strong></td>
+  <td>R21 e10 + ft_v5 e15</td>
+  <td><code>~/tts/_s1_trilingual/arm_A_e15_trilingual.ckpt</code></td>
+  <td>arm_A LR=0.001 + cosine decay 比 arm_B 漂移小、ZH 透過 transplant 復原</td>
+</tr>
+<tr>
+  <td><strong>S2 (樂手)</strong></td>
+  <td>r4 e15 (v2Pro)</td>
+  <td><code>~/tts/tw_finetune_synthetic/s2_logs_r4/s2_full_15.pth</code></td>
+  <td>r4 比 r5/r6/r8 在耳測上勝(ASR CER 同 noise floor 不可靠)</td>
+</tr>
+<tr>
+  <td><strong>Sandhi</strong></td>
+  <td>v9 預設 (T7→T3 關閉)</td>
+  <td><code>~/tts/GPT-SoVITS/sandhi_preprocessor.py</code></td>
+  <td>長內容 ablation 顯示 T7→T3 開啟在 r4 e15 上反而 POJ-CER 變差 19.48% → 15.43%</td>
+</tr>
+<tr>
+  <td><strong>Reference</strong></td>
+  <td>ref-001</td>
+  <td><code>~/tts/tw_recording/wavs_norm/001.wav</code></td>
+  <td>8 秒、−23 LUFS、聲調分布廣、內容自然變調過</td>
+</tr>
+<tr>
+  <td><strong>Vocabulary</strong></td>
+  <td>1033 (732 zh + 301 tw)</td>
+  <td><code>text/symbols2_tw.py</code></td>
+  <td>嚴格前綴擴充,讓 §5 的 embedding transplant 可行</td>
+</tr>
+<tr>
+  <td><strong>Language Router</strong></td>
+  <td>逐句分流</td>
+  <td><code>~/tts/_lang_router/router.py</code></td>
+  <td>支援 zh/tw/en 三條 stack,crossfade 合成</td>
+</tr>
+<tr>
+  <td><strong>OOD speed trick</strong></td>
+  <td>預設關閉</td>
+  <td><code>router.py:334-345</code></td>
+  <td>對非分布內說話者開啟 (TTS_OOD_SPEED_TRICK=on),提升 1-2/16 通過率</td>
+</tr>
+</tbody>
+</table>
+
+<p>這份簡表來自 <code>tw_tts_architecture_zh-tw.html</code> (姊妹文件,TW 專屬完整版,有更多 ckpt timeline 與 sandhi 範例卡)。如果你想看更多 TW 特化細節 (例如歷代 ckpt 退役紀錄、所有 sandhi flag 的 ablation 結果),直接讀那份。</p>
+
+<div class="callout insight">
+<h4>怎麼用 production stack debug?</h4>
+<p>當你聽到合成不對勁時,順序這樣 debug:</p>
+<ol>
+  <li><strong>先問是 S1 還是 S2 錯。</strong>S1 寫錯譜 → 聲調怪、字詞錯;S2 彈得糊 → 氣音多、音色飄。</li>
+  <li><strong>是 S1 → 檢查 sandhi 輸出。</strong> <code>python -c "from sandhi_preprocessor import apply_sandhi; print(apply_sandhi('你的輸入'))"</code> — 看改寫對不對。</li>
+  <li><strong>是 S2 → 檢查 ref 路徑。</strong>用 <code>TTS_OOD_SPEED_TRICK=on</code> 試一次。檢查 ref 檔案的 sample rate 跟 LUFS。</li>
+  <li><strong>都對,但還是怪</strong> → 用 linshoufan POJ ASR 跑 CER (§8),不要用 Breeze。如果 POJ-CER 也低,可能是耳朵在抓 ASR 漏的東西 — 換個語句測。</li>
+</ol>
 </div>
 </section>
 
