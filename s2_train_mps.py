@@ -72,14 +72,107 @@ def main():
         from torch.utils.data import WeightedRandomSampler
         c_w = float(getattr(_ws, 'c_weight', 50.0))
         d_w = float(getattr(_ws, 'default_weight', 0.5))
+        # Optional third bucket: oversample a specific row list at weight t_w.
+        # Used by ft_v5_tshai to focused-train chain-tail T2 ai. Backward compat: if
+        # t_weight or t_rows_file is missing, behaviour is unchanged.
+        t_w = getattr(_ws, 't_weight', None)
+        t_file = getattr(_ws, 't_rows_file', None)
+        t_set = set()
+        if t_w is not None and t_file:
+            try:
+                with open(t_file) as _f:
+                    t_set = {ln.strip() for ln in _f if ln.strip()}
+                t_w = float(t_w)
+                logging.info(f"[t-bucket] loaded {len(t_set)} oversample rows from {t_file} at weight {t_w}")
+            except Exception as _e:
+                logging.warning(f"[t-bucket] failed to load {t_file}: {_e}; falling back to no t-bucket")
+                t_set = set(); t_w = None
+        # Optional fourth bucket: oversample a second list (chain-internal T2/T3
+        # rows) at weight c2_w. Used by ft_v6 to drive D11-style chain-internal
+        # tone sandhi targeting. Backward compat: missing fields => no c2-bucket.
+        c2_w = getattr(_ws, 'c2_weight', None)
+        c2_file = getattr(_ws, 'c2_rows_file', None)
+        c2_set = set()
+        if c2_w is not None and c2_file:
+            try:
+                with open(c2_file) as _f:
+                    c2_set = {ln.strip() for ln in _f if ln.strip()}
+                c2_w = float(c2_w)
+                logging.info(f"[c2-bucket] loaded {len(c2_set)} oversample rows from {c2_file} at weight {c2_w}")
+            except Exception as _e:
+                logging.warning(f"[c2-bucket] failed to load {c2_file}: {_e}; falling back to no c2-bucket")
+                c2_set = set(); c2_w = None
+        # Optional fifth bucket: single-row dedicated oversample. Used by ft_v7
+        # to crush a specific c-row (e.g. c42) at very high weight. c3 PREEMPTS
+        # the c-prefix path so the targeted row is pulled out of the c-bucket
+        # and given its dedicated weight. Backward compat: missing => no c3.
+        c3_w = getattr(_ws, 'c3_weight', None)
+        c3_file = getattr(_ws, 'c3_rows_file', None)
+        c3_set = set()
+        if c3_w is not None and c3_file:
+            try:
+                with open(c3_file) as _f:
+                    c3_set = {ln.strip() for ln in _f if ln.strip()}
+                c3_w = float(c3_w)
+                logging.info(f"[c3-bucket] loaded {len(c3_set)} oversample rows from {c3_file} at weight {c3_w}")
+            except Exception as _e:
+                logging.warning(f"[c3-bucket] failed to load {c3_file}: {_e}; falling back to no c3-bucket")
+                c3_set = set(); c3_w = None
         # train_dataset.audiopaths_sid_text items are [filename_str, phoneme_ids]
-        _weights = [c_w if it[0].startswith('c') else d_w
-                    for it in train_dataset.audiopaths_sid_text]
-        _n_c = sum(1 for w in _weights if w == c_w)
-        _n_d = len(_weights) - _n_c
-        logging.info(f"WeightedRandomSampler: {_n_c} c-rows x {c_w} + "
-                     f"{_n_d} other x {d_w} (eff ratio "
-                     f"{(_n_c*c_w)/((_n_c*c_w)+(_n_d*d_w)):.1%} c)")
+        # Bucket priority: t-bucket > c3-bucket > c-prefix > c2-bucket > default.
+        # (t is tightest/most-specific; c3 single-row preempts c-prefix; c2 is
+        # broader; default catches everything else.)
+        def _weight_for(name):
+            if t_set and name in t_set:
+                return t_w
+            if c3_set and name in c3_set:
+                return c3_w
+            if name.startswith('c'):
+                return c_w
+            if c2_set and name in c2_set:
+                return c2_w
+            return d_w
+        _weights = [_weight_for(it[0]) for it in train_dataset.audiopaths_sid_text]
+        _n_t = sum(1 for it in train_dataset.audiopaths_sid_text
+                   if t_set and it[0] in t_set)
+        _n_c3 = sum(1 for it in train_dataset.audiopaths_sid_text
+                    if c3_set and it[0] in c3_set
+                    and not (t_set and it[0] in t_set))
+        _n_c = sum(1 for it in train_dataset.audiopaths_sid_text
+                   if (not (t_set and it[0] in t_set))
+                   and (not (c3_set and it[0] in c3_set))
+                   and it[0].startswith('c'))
+        _n_c2 = sum(1 for it in train_dataset.audiopaths_sid_text
+                    if c2_set and it[0] in c2_set
+                    and not (t_set and it[0] in t_set)
+                    and not (c3_set and it[0] in c3_set)
+                    and not it[0].startswith('c'))
+        _n_d = len(_weights) - _n_c - _n_t - _n_c2 - _n_c3
+        if _n_c3:
+            _sum = _n_c*c_w + _n_t*(t_w or 0) + _n_c2*(c2_w or 0) + _n_c3*c3_w + _n_d*d_w
+            logging.info(f"WeightedRandomSampler: {_n_c} c-rows x {c_w} + "
+                         f"{_n_t} t-rows x {t_w} + {_n_c2} c2-rows x {c2_w} + "
+                         f"{_n_c3} c3-rows x {c3_w} + "
+                         f"{_n_d} other x {d_w} "
+                         f"(eff: c={_n_c*c_w/_sum:.1%}, t={_n_t*(t_w or 0)/_sum:.1%}, "
+                         f"c2={_n_c2*(c2_w or 0)/_sum:.1%}, "
+                         f"c3={_n_c3*c3_w/_sum:.1%})")
+        elif _n_c2:
+            _sum = _n_c*c_w + _n_t*(t_w or 0) + _n_c2*c2_w + _n_d*d_w
+            logging.info(f"WeightedRandomSampler: {_n_c} c-rows x {c_w} + "
+                         f"{_n_t} t-rows x {t_w} + {_n_c2} c2-rows x {c2_w} + "
+                         f"{_n_d} other x {d_w} "
+                         f"(eff: c={_n_c*c_w/_sum:.1%}, t={_n_t*(t_w or 0)/_sum:.1%}, "
+                         f"c2={_n_c2*c2_w/_sum:.1%})")
+        elif _n_t:
+            _sum = _n_c*c_w + _n_t*t_w + _n_d*d_w
+            logging.info(f"WeightedRandomSampler: {_n_c} c-rows x {c_w} + "
+                         f"{_n_t} t-rows x {t_w} + {_n_d} other x {d_w} "
+                         f"(eff: c={_n_c*c_w/_sum:.1%}, t={_n_t*t_w/_sum:.1%})")
+        else:
+            logging.info(f"WeightedRandomSampler: {_n_c} c-rows x {c_w} + "
+                         f"{_n_d} other x {d_w} (eff ratio "
+                         f"{(_n_c*c_w)/((_n_c*c_w)+(_n_d*d_w)):.1%} c)")
         _sampler = WeightedRandomSampler(_weights, num_samples=len(train_dataset),
                                          replacement=True)
         train_loader = DataLoader(
