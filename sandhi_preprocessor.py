@@ -284,6 +284,10 @@ BREAK_BEFORE_UNLESS_PRONOUN = frozenset({
     'chin', 'tsin',     # 真 / 很
     'chiok', 'tsiok',   # 足 — TW intensifier
     'kài',              # 極 — extremely
+    'siōng',            # 尚/上 — most (TW superlative). v9.2 (2026-06-20):
+                        # user-reported `goá siōng ài` should chain
+                        # `gua-siong-ài` (pronoun chains through degree
+                        # adverb to verb), not break before ài.
     # v7.3 (2026-06-09): modal / auxiliary / negation.  Like degree
     # adverbs, these start the predicate VP, so a content-NP before
     # them is a prosodic boundary; but a pronoun-only subject chains
@@ -654,6 +658,15 @@ def _join_phrase_iter(phrase: str) -> str:
     # pronoun-rooted exception — we can only tell the two apart by
     # tracking what was actually added.
     chain_last_p_had_hyphen = False
+    # v9.3 (2026-06-20): track whether the CHAIN contains any ORIGINAL
+    # (input-side) non-enclitic hyphens. Sandhi-built chain joins use '-'
+    # too but those should not block the `mutual_bb_chain` multi-step
+    # extension — only lexical compound hyphens should.
+    # User observation: a chain built from `siōng ài khì chia̍h` (all
+    # space-separated particles) should keep chaining `siōng-ài-khì-...`
+    # because there are no original hyphens. Previously the check
+    # `'-' not in chain` rejected any hyphen including sandhi-built ones.
+    chain_has_orig_hyphen = False
 
     def _has_nonenclitic_hyphen(tok):
         s = tok.rstrip('.,?!;:。，？！；：)}]"\'')
@@ -673,6 +686,7 @@ def _join_phrase_iter(phrase: str) -> str:
             chain = p
             pending_ws = None
             chain_last_p_had_hyphen = _has_nonenclitic_hyphen(p)
+            chain_has_orig_hyphen = _has_nonenclitic_hyphen(p)
             continue
 
         first_char = p[:1]
@@ -716,7 +730,9 @@ def _join_phrase_iter(phrase: str) -> str:
             mutual_bb_chain = (
                 chain_tail_seg in BREAK_BEFORE_UNLESS_PRONOUN
                 and _next_first_seg_lower(p) in BREAK_BEFORE_UNLESS_PRONOUN
-                and '-' not in chain.rstrip('.,?!;:。，？！；：)}]"\'')
+                # v9.3: only ORIGINAL (input) hyphens block multi-step
+                # extension. Sandhi-built joins are transparent.
+                and not chain_has_orig_hyphen
             )
             break_before_particle = (
                 next_is_standalone_particle
@@ -735,12 +751,16 @@ def _join_phrase_iter(phrase: str) -> str:
             pending_ws = None
             # v8.4: new chain seed — reset flag based on this token.
             chain_last_p_had_hyphen = _has_nonenclitic_hyphen(p)
+            # v9.3: reset cumulative original-hyphen tracker for new chain.
+            chain_has_orig_hyphen = _has_nonenclitic_hyphen(p)
         else:
             chain = chain + '-' + p
             pending_ws = None
             # v8.4: chain extended — update flag based on the extension
             # token (only the most recent matters for forward-chain).
             chain_last_p_had_hyphen = _has_nonenclitic_hyphen(p)
+            # v9.3: extend cumulative original-hyphen tracker.
+            chain_has_orig_hyphen = chain_has_orig_hyphen or _has_nonenclitic_hyphen(p)
 
     if chain is not None:
         out_chunks.append(chain)
@@ -1284,6 +1304,15 @@ def apply_sandhi(poj_text: str, *,
     against the model's Tâi-lô-only vocab and dropped the nasal tail.
     """
     poj_text = _poj_to_tailo(poj_text)
+    # v9.4 (2026-06-21): normalize directional aspect enclitics.
+    # Training corpus has chained `X-khi-lâi` form (146 rows) but only
+    # 1 row of `X--khí-lâi` form. Inference output with `--` marker is
+    # OOV-like for the model. Convert `--khí-lâi` / `--lo̍h-lâi` etc.
+    # to plain ` khí-lâi` form so v9 chain pass produces training-style
+    # `siō-khi-lâi` / `khuánn-khi-lâi`.
+    poj_text = re.sub(r'--khí-lâi\b', ' khí-lâi', poj_text)
+    poj_text = re.sub(r'--loh-lâi\b', ' loh-lâi', poj_text)
+    poj_text = re.sub(r'--lo̍h-lâi\b', ' lo̍h-lâi', poj_text)
     # v8: ensure manual-break marker `|` is whitespace-isolated so the
     # join pass treats it as a standalone token (and tokens on either
     # side cannot fuse across it).  The marker itself is stripped after

@@ -216,7 +216,11 @@ ssl_model = cnhubert.get_model()
 if is_half == True:
     ssl_model = ssl_model.half().to(device)
 else:
-    ssl_model = ssl_model.to(device)
+    # chinese-hubert-base ships fp16 on disk; transformers loads in
+    # that dtype by default. On CPU (is_half=False path) we need
+    # fp32 throughout or conv1d throws "expected Float but found
+    # Half". 2026-06-22 fix.
+    ssl_model = ssl_model.float().to(device)
 
 
 ###todo:put them to process_ckpt and modify my_save func (save sovits weights), gpt save weights use my_save in process_ckpt
@@ -980,10 +984,18 @@ def get_tts_wav(
                 audio = vq_model.decode(
                     pred_semantic, torch.LongTensor(phones2).to(device).unsqueeze(0), refers, speed=speed, sv_emb=sv_emb
                 )[0][0]
+                try:
+                    _tts_dbg_log('S2_OUT', f'v2pro_decode shape={tuple(audio.shape)} dtype={audio.dtype} min={float(audio.min()):.5f} max={float(audio.max()):.5f} abs_mean={float(audio.abs().mean()):.5f} std={float(audio.std()):.5f}')
+                except Exception as _e:
+                    _tts_dbg_log('S2_OUT', f'DBG_ERR {type(_e).__name__}: {_e}')
             else:
                 audio = vq_model.decode(
                     pred_semantic, torch.LongTensor(phones2).to(device).unsqueeze(0), refers, speed=speed
                 )[0][0]
+                try:
+                    _tts_dbg_log('S2_OUT', f'v2plus_decode shape={tuple(audio.shape)} dtype={audio.dtype} min={float(audio.min()):.5f} max={float(audio.max()):.5f} abs_mean={float(audio.abs().mean()):.5f} std={float(audio.std()):.5f}')
+                except Exception as _e:
+                    _tts_dbg_log('S2_OUT', f'DBG_ERR {type(_e).__name__}: {_e}')
         else:
             refer, audio_tensor = get_spepc(hps, ref_wav_path, dtype, device)
             phoneme_ids0 = torch.LongTensor(phones1).to(device).unsqueeze(0)
@@ -1039,8 +1051,21 @@ def get_tts_wav(
                 wav_gen = vocoder_model(cfm_res)
                 audio = wav_gen[0][0]  # .cpu().detach().numpy()
         max_audio = torch.abs(audio).max()  # 简单防止16bit爆音
+        try:
+            _tts_dbg_log('NORM', f'pre_norm max_audio={float(max_audio):.5f} abs_mean={float(audio.abs().mean()):.5f} dur_s={float(len(audio)/32000):.3f}')
+        except Exception as _e:
+            _tts_dbg_log('NORM', f'DBG_ERR {type(_e).__name__}: {_e}')
         if max_audio > 1:
             audio = audio / max_audio
+            try:
+                _tts_dbg_log('NORM', f'normalized by {float(max_audio):.5f}, new max={float(audio.max()):.5f}')
+            except Exception as _e:
+                _tts_dbg_log('NORM', f'DBG_ERR_norm {type(_e).__name__}: {_e}')
+        else:
+            try:
+                _tts_dbg_log('NORM', f'NOT normalized (max<=1), audio stays quiet')
+            except Exception as _e:
+                _tts_dbg_log('NORM', f'DBG_ERR_no_norm {type(_e).__name__}: {_e}')
         audio_opt.append(audio)
         audio_opt.append(zero_wav_torch)  # zero_wav
         t4 = ttime()
