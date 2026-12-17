@@ -45,6 +45,15 @@ running v2-regression mode.  This default has been corrected to False;
 callers that explicitly want the calibration remap must pass
 `citation_t3_remap=True`.
 
+HISTORY NOTE 6 (2026-12-18): **v12** — semantic grouping fixes from the
+v11 audio audit.  Lean-forward words join the next word (著愛, 若, 哪,
+先, 家己, 遮爾/遐爾, 毋但, 所以, 親像, 顛倒, 專門, 見若, 這號/彼號, 查某,
+幾若, 一千 …); numerals pull a following `ê` 个; RIGHT_ANCHORS close the
+group (了, 話, 遐, 遮).  Versus v11: 1,163 syllables change and the audio
+prefers v12 in 76% of the comparable ones (classifier trained on v11
+labels, so this is conservative).  Label audit: under-sandhi 25% -> 22%,
+over-sandhi 10.6% -> 10.2%.  Canonical 5 output is byte-identical.
+
 HISTORY NOTE 5 (2026-12-18): **v11** — verbs (719 words in
 sandhi_verbs_v11.tsv) join the next word, including a following BREAK
 particle (khǹg tī → khńg-tì, kiânn kàu → kiānn-káu).  POS from Qwen4 in
@@ -507,8 +516,11 @@ PRONOUNS = frozenset({
     'kám',  # v8.10 — question particle, forward-chain like pronouns
     # v10 (2026-12-18): generic 人 'people / others' behaves like a pronoun
     # prosodically (`Lâng kóng …` 人講 → Lāng-kóng…), confirmed by ear.
+    # (v12 tried limiting it to group-initial lâng; the audio preferred
+    # the v10 behaviour in 69% of the changed cases, so it was reverted.)
     'lâng',
 })
+GENERIC_PERSON = None
 SUBJECT_PRONOUNS = PRONOUNS
 PREPOSITIONS = PROCLITIC_STAYS_ALONE  # back-compat alias
 
@@ -586,6 +598,12 @@ FORWARD_JOIN_COMPOUNDS = frozenset(unicodedata.normalize('NFC', w) for w in {
     'khí-lâi', 'lâi-khì', 'tsáu-khì', 'tńg-khì', 'tńg-lâi', 'ji̍p-khì', 'tshut-khì',
     # quantifiers / demonstratives / pronoun-like
     'tsi̍t-kuá', 'tsia-ê', 'hia-ê', 'kui-ê', 'ta̍k-ke',
+    # v12 (2026-12-18): words that semantically lean on the next word
+    # (adverbs / conjunctions / degree / reflexive / attributive / numerals)
+    'tio̍h-ài', 'tsiah-nī', 'hiah-nī', 'm̄-nā', 'sóo-í', 'ka-kī',
+    'kuí-nā', 'tsi̍t-tshing', 'tsa-bóo', 'ta-poo',
+    'tian-tò', 'tshin-tshiūnn', 'tsuan-bûn', 'kiàn-nā', 'hiah-nī-á', 'tsiah-nī-á',
+    'tsit-lō', 'hit-lō',
 })
 
 # v10: single-syllable adverbs that act like NEGATION_HEADS (chain through
@@ -595,6 +613,28 @@ ADVERB_HEADS = frozenset(unicodedata.normalize('NFC', w) for w in {
     'kín',   # 緊 — quickly (kín khì: 92%)
     'iáu',   # 猶 — still (86%)
     'kiàn',  # 見 — every time (kiàn kóng: 100%)
+    # v12: semantic lean-forward heads
+    'nā', 'ná',   # 若 if / 哪 how
+    'sing',       # 先 first (sing kiám-liōng: 95%)
+    'tsai',       # 知 know (tsai tio̍h kám-un: 90%)
+})
+
+# v12: numerals group with a following `ê` 个 (classifier, spelt like the
+# BREAK particle 的).  Only `ê` is pulled in: `sann` is also 衫 'clothes',
+# and `sann ē …` 衫會… must not chain.
+NUMERAL_HEADS = frozenset(unicodedata.normalize('NFC', w) for w in {
+    'tsi̍t', 'nn̄g', 'sann', 'sì', 'gōo', 'la̍k', 'tshit', 'peh', 'káu', 'tsa̍p',
+    'jī', 'pah', 'tshing', 'bān', 'kuí', 'puànn',
+})
+
+# v12: words after which the meaning closes, so the next word starts a new
+# group (the word keeps citation tone).  Audio: liáu 86%, uē 80%,
+# hia / tsia 65% sound citation where v11 sandhi'd them.
+RIGHT_ANCHORS = frozenset(unicodedata.normalize('NFC', w) for w in {
+    'liáu',   # 了 completive (辦了 / 煮了)
+    'uē',     # 話 noun closing an NP (講的話 / 這句話)
+    'hia',    # 遐 there (佇遐)
+    'tsia',   # 遮 here (佇遮)
 })
 
 
@@ -790,6 +830,10 @@ def _join_phrase_iter(phrase: str) -> str:
         last_is_fj = chain_last_p is not None and _is_forward_join_compound(chain_last_p)
         if chain_last_p_had_hyphen and not last_is_fj:
             head_ok = False
+        # v12: a right-anchor word closes the group.
+        if chain_last_p is not None and unicodedata.normalize(
+                'NFC', chain_last_p.rstrip('.,?!;:。，？！；：)}]"\'').lower()) in RIGHT_ANCHORS:
+            head_ok = False
 
         if not cannot_join_next and head_ok:
             next_stripped = p.rstrip('.,?!;:。，？！；：)}]"\'')
@@ -809,6 +853,8 @@ def _join_phrase_iter(phrase: str) -> str:
                 (chain_first in PRONOUNS
                  and _all_segs_are_pronouns_or_particles(chain))
                 or chain_tail_seg in PRONOUNS
+                # v12: bare generic 人 as the group seed
+                or unicodedata.normalize('NFC', chain.rstrip('.,?!;:。，？！；：)}]"\'').lower()) == GENERIC_PERSON
             )
             negation_root = (
                 _tail_segment_lower(chain) in NEGATION_HEADS
@@ -829,11 +875,10 @@ def _join_phrase_iter(phrase: str) -> str:
             )
             # v10: a forward-join compound or adverb head pulls ONE BREAK
             # particle into its group (single step, like negation_root).
-            fj_root = last_is_fj or (
-                chain_last_p is not None
-                and '-' not in chain_last_p.rstrip('.,?!;:。，？！；：)}]"\'')
-                and unicodedata.normalize('NFC', _tail_segment_lower(chain_last_p)) in ADVERB_HEADS
-            )
+            _lp = (unicodedata.normalize('NFC', _tail_segment_lower(chain_last_p))
+                   if chain_last_p is not None and '-' not in chain_last_p.rstrip('.,?!;:。，？！；：)}]"\'') else '')
+            fj_root = last_is_fj or _lp in ADVERB_HEADS or (
+                _lp in NUMERAL_HEADS and _next_first_seg_lower(p) == 'ê')
             break_before_particle = (
                 next_is_standalone_particle
                 and not pronoun_rooted
