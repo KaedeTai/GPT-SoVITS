@@ -16,6 +16,8 @@ pypinyin
 pyopenjtalk>=0.4.1
 g2p_en
 torchaudio
+# torchaudio>=2.9 reads audio through torchcodec; 0.11 only knows FFmpeg <=8 and broke when Homebrew moved to FFmpeg 9 (2026-12-17)
+torchcodec>=0.17
 modelscope
 sentencepiece
 transformers>=4.43,<=4.50
