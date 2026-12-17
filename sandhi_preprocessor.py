@@ -45,6 +45,16 @@ running v2-regression mode.  This default has been corrected to False;
 callers that explicitly want the calibration remap must pass
 `citation_t3_remap=True`.
 
+HISTORY NOTE 4 (2026-12-18): **v10**, audio-verified against the 15,849
+MoE example-sentence recordings (~/tts/qwen3tts_tw/break_rule_audit.py,
+sandhi_version_eval.py) and confirmed by ear.  40% of v9's word-final
+"no sandhi here" decisions were sandhi'd in the recordings.  v10 adds
+FORWARD_JOIN_COMPOUNDS (function compounds such as m̄-thang, ē-sái,
+í-king, ū-kàu that now join the next word despite their hyphen),
+ADVERB_HEADS (jú, kín, iáu, kiàn) and `lâng` 人 as pronoun-like.
+2,623 syllables of the corpus change; the audio prefers the v10 tone in
+82.5% of them.  Canonical 5 output is byte-identical.
+
 HISTORY NOTE 3 (2026-06-14): the production stack now ships on **sandhi
 v9** (this file).  v9 is a structural upgrade over v8.9 — instead of the
 previous "add another token to the set" iterations, v9 adds a *rule* to
@@ -487,6 +497,9 @@ PRONOUNS = frozenset({
     'lí', 'goá', 'guá', 'i',
     'lín', 'goán', 'guán', 'lán', 'in',
     'kám',  # v8.10 — question particle, forward-chain like pronouns
+    # v10 (2026-12-18): generic 人 'people / others' behaves like a pronoun
+    # prosodically (`Lâng kóng …` 人講 → Lāng-kóng…), confirmed by ear.
+    'lâng',
 })
 SUBJECT_PRONOUNS = PRONOUNS
 PREPOSITIONS = PROCLITIC_STAYS_ALONE  # back-compat alias
@@ -536,6 +549,50 @@ NEGATION_HEADS = frozenset({
     # gate — only a chain that IS literally bare `to` qualifies.
     'to',
 })
+
+
+# v10 (2026-12-18): audio-verified forward-join compounds.
+# Before v10 a token that already contains a hyphen never joins forward
+# (v8.4 hyphen-no-forward-chain), so a dictionary compound like m̄-thang
+# kept its last syllable at citation tone before the verb it modifies.
+# Checked against the 15,849 MoE example-sentence recordings (out-of-fold
+# tone classifier, ~/tts/qwen3tts_tw/break_rule_audit.py) and by ear by the
+# user: these function compounds (modal / adverb / aspect / directional /
+# quantifier / pronoun-like) are read sandhi'd into the following word in
+# >=70% of cases (most 85-100%).  They now join forward like a bare
+# single-syllable token, and also chain through ONE following standalone
+# BREAK particle (like NEGATION_HEADS), e.g. `M̄-thang kóng` -> one group.
+FORWARD_JOIN_COMPOUNDS = frozenset(unicodedata.normalize('NFC', w) for w in {
+    # modal / ability / permission
+    'ē-sái', 'bē-sái', 'ē-tàng', 'bē-tàng', 'ē-hiáu', 'bē-hiáu',
+    'm̄-bián', 'm̄-thang', 'khó-lîng', 'ing-kai', 'su-iàu',
+    # adverbs
+    'í-king', 'iáu-buē', 'tsin-tsiànn', 'it-tīng', 'tiānn-tiānn', 'kan-na',
+    'liâm-mi', 'kuánn-kín', 'tshìn-tshái', 'ke-kiám', 'bo̍k-kuài', 'kánn-ná',
+    'ū-kàu', 'nā-sī', 'in-uī', 'án-tsuánn', 'guā-tsē', 'bē-su', 'sì-kè',
+    'tsò-hué', 'put-sî', 'tsiām-sî', 'sui-jiân',
+    # verbs that take a complement directly
+    'tsai-iánn', 'senn-tsò', 'thiann-kóng', 'kau-tài', 'tòng-tsò', 'mâ-huân',
+    'hi-bāng', 'huat-sing',
+    # directional verb compounds
+    'khí-lâi', 'lâi-khì', 'tsáu-khì', 'tńg-khì', 'tńg-lâi', 'ji̍p-khì', 'tshut-khì',
+    # quantifiers / demonstratives / pronoun-like
+    'tsi̍t-kuá', 'tsia-ê', 'hia-ê', 'kui-ê', 'ta̍k-ke',
+})
+
+# v10: single-syllable adverbs that act like NEGATION_HEADS (chain through
+# one following standalone BREAK particle), audio-verified the same way.
+ADVERB_HEADS = frozenset(unicodedata.normalize('NFC', w) for w in {
+    'jú',    # 愈 — the more ... (jú kóng: 100% sandhi'd)
+    'kín',   # 緊 — quickly (kín khì: 92%)
+    'iáu',   # 猶 — still (86%)
+    'kiàn',  # 見 — every time (kiàn kóng: 100%)
+})
+
+
+def _is_forward_join_compound(token: str) -> bool:
+    t = token.rstrip('.,?!;:。，？！；：)}]"\'').lower()
+    return unicodedata.normalize('NFC', t) in FORWARD_JOIN_COMPOUNDS
 
 
 def _tail_segment_lower(token: str) -> str:
@@ -667,6 +724,8 @@ def _join_phrase_iter(phrase: str) -> str:
     # because there are no original hyphens. Previously the check
     # `'-' not in chain` rejected any hyphen including sandhi-built ones.
     chain_has_orig_hyphen = False
+    # v10: the input token most recently added to the chain.
+    chain_last_p = None
 
     def _has_nonenclitic_hyphen(tok):
         s = tok.rstrip('.,?!;:。，？！；：)}]"\'')
@@ -686,7 +745,8 @@ def _join_phrase_iter(phrase: str) -> str:
             chain = p
             pending_ws = None
             chain_last_p_had_hyphen = _has_nonenclitic_hyphen(p)
-            chain_has_orig_hyphen = _has_nonenclitic_hyphen(p)
+            chain_has_orig_hyphen = _has_nonenclitic_hyphen(p) and not _is_forward_join_compound(p)  # v10: FJ compound hyphen is transparent
+            chain_last_p = p
             continue
 
         first_char = p[:1]
@@ -695,7 +755,9 @@ def _join_phrase_iter(phrase: str) -> str:
         # v8.4: if the last input token added to the chain was a
         # multi-syllable hyphenated word, force a break — the chain
         # cannot forward-extend past such a right-edge anchor.
-        if chain_last_p_had_hyphen:
+        # v10: an audio-verified function compound may still join forward.
+        last_is_fj = chain_last_p is not None and _is_forward_join_compound(chain_last_p)
+        if chain_last_p_had_hyphen and not last_is_fj:
             head_ok = False
 
         if not cannot_join_next and head_ok:
@@ -734,11 +796,19 @@ def _join_phrase_iter(phrase: str) -> str:
                 # extension. Sandhi-built joins are transparent.
                 and not chain_has_orig_hyphen
             )
+            # v10: a forward-join compound or adverb head pulls ONE BREAK
+            # particle into its group (single step, like negation_root).
+            fj_root = last_is_fj or (
+                chain_last_p is not None
+                and '-' not in chain_last_p.rstrip('.,?!;:。，？！；：)}]"\'')
+                and unicodedata.normalize('NFC', _tail_segment_lower(chain_last_p)) in ADVERB_HEADS
+            )
             break_before_particle = (
                 next_is_standalone_particle
                 and not pronoun_rooted
                 and not negation_root
                 and not mutual_bb_chain
+                and not fj_root
             )
         else:
             break_before_particle = True  # forced via the cannot_join_next / head_ok gates
@@ -752,7 +822,8 @@ def _join_phrase_iter(phrase: str) -> str:
             # v8.4: new chain seed — reset flag based on this token.
             chain_last_p_had_hyphen = _has_nonenclitic_hyphen(p)
             # v9.3: reset cumulative original-hyphen tracker for new chain.
-            chain_has_orig_hyphen = _has_nonenclitic_hyphen(p)
+            chain_has_orig_hyphen = _has_nonenclitic_hyphen(p) and not _is_forward_join_compound(p)  # v10: FJ compound hyphen is transparent
+            chain_last_p = p
         else:
             chain = chain + '-' + p
             pending_ws = None
@@ -760,7 +831,8 @@ def _join_phrase_iter(phrase: str) -> str:
             # token (only the most recent matters for forward-chain).
             chain_last_p_had_hyphen = _has_nonenclitic_hyphen(p)
             # v9.3: extend cumulative original-hyphen tracker.
-            chain_has_orig_hyphen = chain_has_orig_hyphen or _has_nonenclitic_hyphen(p)
+            chain_has_orig_hyphen = chain_has_orig_hyphen or (_has_nonenclitic_hyphen(p) and not _is_forward_join_compound(p))  # v10
+            chain_last_p = p
 
     if chain is not None:
         out_chunks.append(chain)
