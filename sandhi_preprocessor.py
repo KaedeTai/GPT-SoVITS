@@ -45,6 +45,14 @@ running v2-regression mode.  This default has been corrected to False;
 callers that explicitly want the calibration remap must pass
 `citation_t3_remap=True`.
 
+HISTORY NOTE 5 (2026-12-18): **v11** — verbs (719 words in
+sandhi_verbs_v11.tsv) join the next word, including a following BREAK
+particle (khǹg tī → khńg-tì, kiânn kàu → kiānn-káu).  POS from Qwen4 in
+context, each word kept only where the recordings sandhi it.  Versus v10:
+1,695 syllables change, 87.3% match the audio (in-sample: the list was
+selected with the same audio, so this is an upper bound).  Canonical 5
+output is byte-identical.
+
 HISTORY NOTE 4 (2026-12-18): **v10**, audio-verified against the 15,849
 MoE example-sentence recordings (~/tts/qwen3tts_tw/break_rule_audit.py,
 sandhi_version_eval.py) and confirmed by ear.  40% of v9's word-final
@@ -590,9 +598,32 @@ ADVERB_HEADS = frozenset(unicodedata.normalize('NFC', w) for w in {
 })
 
 
+# v11 (2026-12-18): verbs join the next word, including a following BREAK
+# particle (V + tī / kàu / bē / kóng ...).  The user confirmed by ear that a
+# verb there is almost always sandhi'd.  The list (sandhi_verbs_v11.tsv) is
+# every word that ended a v10 break in the MoE sentences, was tagged a verb
+# in context by Qwen4, and that the recordings actually sandhi.
+def _load_verb_forward():
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sandhi_verbs_v11.tsv')
+    out = set()
+    try:
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                if line.startswith('#') or not line.strip():
+                    continue
+                out.add(unicodedata.normalize('NFC', line.split('\t', 1)[0].strip().lower()))
+    except FileNotFoundError:
+        pass
+    return frozenset(out)
+
+
+VERB_FORWARD = _load_verb_forward()
+
+
 def _is_forward_join_compound(token: str) -> bool:
-    t = token.rstrip('.,?!;:。，？！；：)}]"\'').lower()
-    return unicodedata.normalize('NFC', t) in FORWARD_JOIN_COMPOUNDS
+    t = unicodedata.normalize('NFC', token.rstrip('.,?!;:。，？！；：)}]"\'').lower())
+    return t in FORWARD_JOIN_COMPOUNDS or t in VERB_FORWARD
 
 
 def _tail_segment_lower(token: str) -> str:
