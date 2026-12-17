@@ -603,7 +603,7 @@ FORWARD_JOIN_COMPOUNDS = frozenset(unicodedata.normalize('NFC', w) for w in {
     'tio̍h-ài', 'tsiah-nī', 'hiah-nī', 'm̄-nā', 'sóo-í', 'ka-kī',
     'kuí-nā', 'tsi̍t-tshing', 'tsa-bóo', 'ta-poo',
     'tian-tò', 'tshin-tshiūnn', 'tsuan-bûn', 'kiàn-nā', 'hiah-nī-á', 'tsiah-nī-á',
-    'tsit-lō', 'hit-lō',
+    'tsit-lō', 'hit-lō', 'ná-tshiūnn', 'kám-sī', 'ia̍h-sī',
 })
 
 # v10: single-syllable adverbs that act like NEGATION_HEADS (chain through
