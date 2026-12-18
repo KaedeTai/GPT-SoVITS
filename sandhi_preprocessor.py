@@ -1432,6 +1432,14 @@ def apply_sandhi(poj_text: str, *,
                  # Subject pronoun auto-join (default ON as of 2026-06-06).
                  # See SUBJECT_PRONOUNS / _auto_join_subject_pronouns().
                  auto_join_subject_pronouns: bool = True,
+                 # v12.2 (2026-12-19): the old v9.4 flattening of `--khí-lâi` /
+                 # `--lo̍h-lâi` into a joined chain is now OFF by default.
+                 # 耳仔 audit of SuiSiann: of 64 syllables right before `--` that the
+                 # rules sandhi'd, 53 (83%) are spoken at citation tone — the
+                 # syllable before a neutral-tone enclitic ends the tone group
+                 # (告一段落), so it keeps its citation tone.  True restores v9.4
+                 # (only for the old GPT-SoVITS r-series vocab).
+                 flatten_directional_enclitic: bool = False,
                  ) -> str:
     """Top-level: apply Taiwanese tone sandhi to citation POJ.
 
@@ -1458,9 +1466,10 @@ def apply_sandhi(poj_text: str, *,
     # OOV-like for the model. Convert `--khí-lâi` / `--lo̍h-lâi` etc.
     # to plain ` khí-lâi` form so v9 chain pass produces training-style
     # `siō-khi-lâi` / `khuánn-khi-lâi`.
-    poj_text = re.sub(r'--khí-lâi\b', ' khí-lâi', poj_text)
-    poj_text = re.sub(r'--loh-lâi\b', ' loh-lâi', poj_text)
-    poj_text = re.sub(r'--lo̍h-lâi\b', ' lo̍h-lâi', poj_text)
+    if flatten_directional_enclitic:
+        poj_text = re.sub(r'--khí-lâi\b', ' khí-lâi', poj_text)
+        poj_text = re.sub(r'--loh-lâi\b', ' loh-lâi', poj_text)
+        poj_text = re.sub(r'--lo̍h-lâi\b', ' lo̍h-lâi', poj_text)
     # v8: ensure manual-break marker `|` is whitespace-isolated so the
     # join pass treats it as a standalone token (and tokens on either
     # side cannot fuse across it).  The marker itself is stripped after
