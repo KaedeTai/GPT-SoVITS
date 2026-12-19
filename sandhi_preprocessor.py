@@ -1589,7 +1589,7 @@ def apply_sandhi(poj_text: str, *,
                  # `|` there (kā-kha-tián | giú--khí-lâi).  Training labels insert
                  # `|` wherever the recording breaks (relabel_v13.py), so labels
                  # always equal what was spoken.
-                 hyphen_words_join: bool = True,
+                 hyphen_words_join: bool = False,
                  break_before_pronoun_after_word: bool = True,
                  v123_lexicon: bool = True,
                  default_break_words: bool = False,
