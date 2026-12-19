@@ -1485,7 +1485,12 @@ def apply_sandhi(poj_text: str, *,
                  # citation, audio sandhi'd" case was the audio right.
                  # Groups still end at punctuation, |, --, right anchors and
                  # standalone break particles.
-                 hyphen_words_join: bool = False,
+                 # v13 (2026-12-19): ON by default.  The user: a word that is not
+                 # joined (keeps citation) is a speaker's break for emphasis; write
+                 # `|` there (kā-kha-tián | giú--khí-lâi).  Training labels insert
+                 # `|` wherever the recording breaks (relabel_v13.py), so labels
+                 # always equal what was spoken.
+                 hyphen_words_join: bool = True,
                  break_before_pronoun_after_word: bool = True,
                  v123_lexicon: bool = True,
                  ) -> str:
