@@ -662,6 +662,8 @@ VERB_FORWARD = _load_verb_forward()
 
 
 def _is_forward_join_compound(token: str) -> bool:
+    if _V123_LEX and unicodedata.normalize('NFC', token.rstrip('.,?!;:。，？！；：)}]"\'').lower()) in V123_FORWARD_JOIN:
+        return True
     t = unicodedata.normalize('NFC', token.rstrip('.,?!;:。，？！；：)}]"\'').lower())
     return t in FORWARD_JOIN_COMPOUNDS or t in VERB_FORWARD
 
@@ -828,7 +830,12 @@ def _join_phrase_iter(phrase: str) -> str:
         # cannot forward-extend past such a right-edge anchor.
         # v10: an audio-verified function compound may still join forward.
         last_is_fj = chain_last_p is not None and _is_forward_join_compound(chain_last_p)
-        if chain_last_p_had_hyphen and not last_is_fj:
+        if chain_last_p_had_hyphen and not last_is_fj and not _HYPHEN_WORDS_JOIN:
+            head_ok = False
+        # v12.3: a pronoun after a multi-syllable word starts a new clause/subject
+        # (Ji̍t-pún-uē | guá bē-hiáu kóng).
+        if (_HYPHEN_WORDS_JOIN and _BREAK_BEFORE_PRONOUN_AFTER_WORD and chain_last_p_had_hyphen
+                and not last_is_fj and _next_first_seg_lower(p) in (PRONOUNS | V123_PRONOUNS) - {'lâng'}):
             head_ok = False
         # v12: a right-anchor word closes the group.
         if chain_last_p is not None and unicodedata.normalize(
@@ -849,10 +856,11 @@ def _join_phrase_iter(phrase: str) -> str:
             # particle through, parallel to the head-pronoun rule.
             # Case: `Kā goá kóng.` → chain=`Kā-goá` (tail=goá pronoun)
             # → chain through kóng → `Kà-gua-kóng.`
+            _PR = PRONOUNS | V123_PRONOUNS if _V123_LEX else PRONOUNS
             pronoun_rooted = (
-                (chain_first in PRONOUNS
+                (chain_first in _PR
                  and _all_segs_are_pronouns_or_particles(chain))
-                or chain_tail_seg in PRONOUNS
+                or chain_tail_seg in _PR
                 # v12: bare generic 人 as the group seed
                 or unicodedata.normalize('NFC', chain.rstrip('.,?!;:。，？！；：)}]"\'').lower()) == GENERIC_PERSON
             )
@@ -877,7 +885,7 @@ def _join_phrase_iter(phrase: str) -> str:
             # particle into its group (single step, like negation_root).
             _lp = (unicodedata.normalize('NFC', _tail_segment_lower(chain_last_p))
                    if chain_last_p is not None and '-' not in chain_last_p.rstrip('.,?!;:。，？！；：)}]"\'') else '')
-            fj_root = last_is_fj or _lp in ADVERB_HEADS or (
+            fj_root = last_is_fj or _lp in ADVERB_HEADS or (_V123_LEX and _lp in V123_ADVERB_HEADS) or (
                 _lp in NUMERAL_HEADS and _next_first_seg_lower(p) == 'ê')
             break_before_particle = (
                 next_is_standalone_particle
@@ -969,6 +977,8 @@ def _is_join_head(token: str) -> bool:
         return False
     # Proper-noun guard: any non-first hyphen-segment that begins with a
     # capital letter signals the token contains a proper noun.
+    if _HYPHEN_WORDS_JOIN:
+        return True
     segments = token.split('-')
     for seg in segments[1:]:
         stripped = seg.rstrip('.,?!;:。，？！；：)}]"\'')
@@ -1311,6 +1321,33 @@ def _sandhi_target(tone: int, coda_stop: str, flags: SandhiFlags, base: str = ''
 # ---------------------------------------------------------------------------
 _DOUBLE_DASH = '--'
 
+# v12.3 (2026-12-19): set per call by apply_sandhi(...).
+_HYPHEN_WORDS_JOIN = False
+_BREAK_BEFORE_PRONOUN_AFTER_WORD = False
+_V123_LEX = False
+
+# v12.3 lexicon: every word the user confirmed by ear (SuiSiann 耳仔 audit,
+# "rules kept citation, audio sandhi'd") leans on the next word.
+V123_ADVERB_HEADS = frozenset(unicodedata.normalize('NFC', w) for w in {
+    'lú',    # 愈 (SuiSiann spelling of jú): 18/18 sandhi'd
+    'iā',    # 也: 13/16
+})
+V123_FORWARD_JOIN = frozenset(unicodedata.normalize('NFC', w) for w in {
+    'ū-iánn',      # 有影 15/15
+    'kan-tann',    # 干焦 13/14
+    'tsí-sī',      # 只是 10/11
+    'sīm-tsì',     # 甚至 9/9
+    'tsha-put-to', # 差不多 8/8
+    'a̍h-sī',       # 抑是 19/26
+    'kok-uī',      # 各位 11/11
+    # án-ne 按呢 left out: over all 18k recordings it joins only 31 of 172 times.
+    # Words whose joining 耳仔 v2 confirmed on both halves of the 18k recordings
+    # (>= 55% on each half, >= 65% overall, >= 8 cases):
+    'uī-tio̍h', 'tú-tio̍h', 'thiann-tio̍h', 'ti̍t-ti̍t', 'hōo-siong', 'gí-giân',
+    'nn̄g-pah', 'bô-lūn', 'sió-khuá', 'huann-hí', 'kāng-khuán',
+})
+V123_PRONOUNS = frozenset({'gún'})   # 阮 (SuiSiann spelling of guán): 10/11
+
 
 def _sandhi_segment(segment: str, flags: SandhiFlags,
                     last_keeps_citation: bool,
@@ -1440,6 +1477,17 @@ def apply_sandhi(poj_text: str, *,
                  # (告一段落), so it keeps its citation tone.  True restores v9.4
                  # (only for the old GPT-SoVITS r-series vocab).
                  flatten_directional_enclitic: bool = False,
+                 # v12.3 (2026-12-19): a multi-syllable word (any hyphenated
+                 # token, proper nouns included) is NOT a right-edge anchor: it
+                 # joins the following word like a single syllable does, e.g.
+                 # Tâi-pak tshia-tsām -> Tâi-pak-tshia-tsām, Án-ne khuànn--khí-lâi.
+                 # User verdict on the SuiSiann 耳仔 audit: every "rules kept
+                 # citation, audio sandhi'd" case was the audio right.
+                 # Groups still end at punctuation, |, --, right anchors and
+                 # standalone break particles.
+                 hyphen_words_join: bool = False,
+                 break_before_pronoun_after_word: bool = True,
+                 v123_lexicon: bool = True,
                  ) -> str:
     """Top-level: apply Taiwanese tone sandhi to citation POJ.
 
@@ -1475,6 +1523,10 @@ def apply_sandhi(poj_text: str, *,
     # side cannot fuse across it).  The marker itself is stripped after
     # sandhi runs.
     poj_text = re.sub(r'\s*\|\s*', ' | ', poj_text)
+    global _HYPHEN_WORDS_JOIN, _BREAK_BEFORE_PRONOUN_AFTER_WORD, _V123_LEX
+    _HYPHEN_WORDS_JOIN = hyphen_words_join
+    _BREAK_BEFORE_PRONOUN_AFTER_WORD = break_before_pronoun_after_word
+    _V123_LEX = v123_lexicon
     if auto_join_subject_pronouns:
         poj_text = _auto_join_subject_pronouns(poj_text)
     flags = SandhiFlags(
