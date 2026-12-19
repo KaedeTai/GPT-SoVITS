@@ -841,6 +841,9 @@ def _join_phrase_iter(phrase: str) -> str:
         if chain_last_p is not None and unicodedata.normalize(
                 'NFC', chain_last_p.rstrip('.,?!;:。，？！；：)}]"\'').lower()) in RIGHT_ANCHORS:
             head_ok = False
+        if _DEFAULT_BREAKS and chain_last_p is not None and unicodedata.normalize(
+                'NFC', chain_last_p.rstrip('.,?!;:。，？！；：)}]"\'').lower()) in V13_BREAK_WORDS:
+            head_ok = False
 
         if not cannot_join_next and head_ok:
             next_stripped = p.rstrip('.,?!;:。，？！；：)}]"\'')
@@ -1325,6 +1328,102 @@ _DOUBLE_DASH = '--'
 _HYPHEN_WORDS_JOIN = False
 _BREAK_BEFORE_PRONOUN_AFTER_WORD = False
 _V123_LEX = False
+_DEFAULT_BREAKS = False
+
+# v13: words after which speakers in the 18k recordings break (keep the word's last
+# syllable at citation) >= 80% of the time, on both halves of the data (耳仔 v2;
+# the user confirmed 耳仔 on 64 of 67 listening cases).  With
+# default_break_words=True they close the group unless the user writes them
+# hyphenated into a compound (Tâi-pak-tshia-tsām).
+V13_BREAK_WORDS = frozenset(unicodedata.normalize('NFC', w) for w in {
+    'siánn-mih',
+    'án-ne',
+    'tāi-tsì',
+    'mi̍h-kiānn',
+    'gín-á',
+    'siūnn-beh',
+    'tsit-má',
+    'kin-á-ji̍t',
+    'tsò-lâng',
+    'm̄-koh',
+    'ba̍k-tsiu',
+    'guā-kháu',
+    'sing-lí',
+    'si̍t-tsāi',
+    'kóng-uē',
+    'khang-khuè',
+    'bīn',
+    'tshiú',
+    'thâu-ke',
+    'tsing-lî',
+    'a-kong',
+    'hó-hó-á',
+    'tsuè-kīn',
+    'sin-thé',
+    'kong-si',
+    'kíng-tshat',
+    'pn̄g',
+    'liáu-āu',
+    'pak-tóo',
+    'sóo-tsāi',
+    'lōo',
+    'tsit-tsūn',
+    'pîng-iú',
+    'piánn',
+    'io̍h-á',
+    'huè',
+    'tī-leh',
+    'tâi-pak',
+    'ka-tī',
+    'jîn-sing',
+    'ha̍k-hāu',
+    'thôo-kha',
+    'thinn-khì',
+    'lāu-su',
+    'tshian-bān',
+    'thinn',
+    'kui-sin-khu',
+    'lāi-té',
+    'tsò-sing-lí',
+    'a-má',
+    'tsa-hng',
+    'sî-tsūn',
+    'pē-bú',
+    'tsa-bóo-kiánn',
+    'tsa-bóo-lâng',
+    'hî-á',
+    'thâu-khak',
+    'a-bú',
+    'lâng-kheh',
+    'tó-uī',
+    'bóo',
+    'sim-kuann',
+    'tú-tsiah',
+    'sim',
+    'teh-beh',
+    'm̄-tsiah',
+    'siàu-liân-lâng',
+    'kiat-kó',
+    'lāu-pē',
+    'bîn-á-tsài',
+    'bí-kok',
+    'pâng-king',
+    'lāi-bīn',
+    'pháinn-lâng',
+    'soh-á',
+    'khah-tsá',
+    'lāu-bú',
+    'kìng-jiân',
+    'kué-tsí',
+    'kám-mōo',
+    'kha-tshiú',
+    'a-pah',
+    'kam-á',
+    'lán-lâng',
+    'tsiáu-á',
+    'tiū-á',
+    'pue-á',
+})
 
 # v12.3 lexicon: every word the user confirmed by ear (SuiSiann 耳仔 audit,
 # "rules kept citation, audio sandhi'd") leans on the next word.
@@ -1493,6 +1592,7 @@ def apply_sandhi(poj_text: str, *,
                  hyphen_words_join: bool = True,
                  break_before_pronoun_after_word: bool = True,
                  v123_lexicon: bool = True,
+                 default_break_words: bool = False,
                  ) -> str:
     """Top-level: apply Taiwanese tone sandhi to citation POJ.
 
@@ -1532,6 +1632,8 @@ def apply_sandhi(poj_text: str, *,
     _HYPHEN_WORDS_JOIN = hyphen_words_join
     _BREAK_BEFORE_PRONOUN_AFTER_WORD = break_before_pronoun_after_word
     _V123_LEX = v123_lexicon
+    global _DEFAULT_BREAKS
+    _DEFAULT_BREAKS = default_break_words
     if auto_join_subject_pronouns:
         poj_text = _auto_join_subject_pronouns(poj_text)
     flags = SandhiFlags(
